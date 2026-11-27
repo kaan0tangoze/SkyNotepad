@@ -1,14 +1,15 @@
-﻿// Imported Librarys
+// Imported Librarys
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
 using Windows.Storage.AccessCache;
 using Windows.Storage.Pickers;
 using Windows.Storage.Provider;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
 
 // Project Folders
 using SkyNotepad.Helpers;
@@ -80,8 +81,16 @@ namespace SkyNotepad.ViewModels
         {
             if (Document.IsSaved == true)
             {
-                StorageFile storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(Document.FileToken);
-                await FileIO.WriteTextAsync(storageFile, Document.Text);
+                try
+                {
+                    StorageFile storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(Document.FileToken);
+                    await FileIO.WriteTextAsync(storageFile, Document.Text);
+                }
+                catch
+                {
+                    // async void: an unhandled exception here would crash the app
+                    await ShowErrorDialogAsync("File Couldn't Saved! Try Again.", SaveCommand);
+                }
             }
             else
             {
@@ -105,6 +114,9 @@ namespace SkyNotepad.ViewModels
                 savePicker.FileTypeChoices.Add("Text Document", new List<string>() { ".txt" });
                 savePicker.FileTypeChoices.Add("Markdown Source File", new List<string>() { ".md" });
 
+                // WinUI 3 desktop: pickers must be associated with the window handle
+                WinRT.Interop.InitializeWithWindow.Initialize(savePicker, WindowHelper.WindowHandle);
+
                 StorageFile storageFile = await savePicker.PickSaveFileAsync();
                 if (storageFile != null)
                 {
@@ -122,16 +134,7 @@ namespace SkyNotepad.ViewModels
             }
             catch
             {
-                ContentDialog FileSaveUnsuccesfullDialog = new ContentDialog()
-                {
-                    Title = "Error",
-                    CloseButtonText = "OK",
-                    PrimaryButtonText = "Try Again",
-                    DefaultButton = ContentDialogButton.Close,
-                    Content = "File Couldn't Saved! Try Again.",
-                    PrimaryButtonCommand = SaveAsCommand
-                };
-                await FileSaveUnsuccesfullDialog.ShowAsync();
+                await ShowErrorDialogAsync("File Couldn't Saved! Try Again.", SaveAsCommand);
             }
         }
 
@@ -153,6 +156,9 @@ namespace SkyNotepad.ViewModels
                     openPicker.FileTypeFilter.Add(FileExtension);
                 }
 
+                // WinUI 3 desktop: pickers must be associated with the window handle
+                WinRT.Interop.InitializeWithWindow.Initialize(openPicker, WindowHelper.WindowHandle);
+
                 StorageFile storageFile = await openPicker.PickSingleFileAsync();
                 if (storageFile != null)
                 {
@@ -160,6 +166,8 @@ namespace SkyNotepad.ViewModels
                     using (StreamReader sReader = new StreamReader(stream.AsStream()))
                     {
                         Document.Text = sReader.ReadToEnd();
+                        // Without a token "Save" has no file to write to (it used to throw for opened files)
+                        Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
                         Document.FileName = storageFile.Name;
                         Document.FilePath = storageFile.Path;
                         Document.FileType = storageFile.FileType;
@@ -171,17 +179,27 @@ namespace SkyNotepad.ViewModels
             }
             catch
             {
-                ContentDialog FileOpenUnsuccesfullDialog = new ContentDialog()
-                {
-                    Title = "Error",
-                    CloseButtonText = "OK",
-                    PrimaryButtonText = "Try Again",
-                    DefaultButton = ContentDialogButton.Close,
-                    Content = "File Couldn't Opened! Try Again.",
-                    PrimaryButtonCommand = OpenCommand
-                };
-                await FileOpenUnsuccesfullDialog.ShowAsync();
+                await ShowErrorDialogAsync("File Couldn't Opened! Try Again.", OpenCommand);
             }
+        }
+
+        /// <summary>
+        /// Shows an error dialog with a "Try Again" button
+        /// </summary>
+        /// <param name="message">Error message</param>
+        /// <param name="retryCommand">Command that runs when the user presses "Try Again"</param>
+        private async Task ShowErrorDialogAsync(string message, ICommand retryCommand)
+        {
+            ContentDialog errorDialog = new ContentDialog()
+            {
+                Title = "Error",
+                CloseButtonText = "OK",
+                PrimaryButtonText = "Try Again",
+                DefaultButton = ContentDialogButton.Close,
+                Content = message,
+                PrimaryButtonCommand = retryCommand
+            };
+            await DialogHelper.ShowAsync(errorDialog);
         }
 
         /// <summary>
@@ -197,7 +215,7 @@ namespace SkyNotepad.ViewModels
                 PrimaryButtonText = "Exit",
                 PrimaryButtonCommand = ExitCommand
             };
-            await saveRememberDialog.ShowAsync();
+            await DialogHelper.ShowAsync(saveRememberDialog);
         }
 
         /// <summary>

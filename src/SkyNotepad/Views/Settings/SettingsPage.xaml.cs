@@ -1,13 +1,11 @@
-﻿// Librarys
-using Windows.UI;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.ViewManagement;
-using Windows.ApplicationModel.Core;
+// Librarys
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using System.Collections.Generic;
 using System.Linq;
 
 // Project Folders
+using SkyNotepad.Helpers;
 using SkyNotepad.Services;
 
 // The Blank Page item template is documented at https://go.microsoft.com/fwlink/?LinkId=234238
@@ -31,16 +29,7 @@ namespace SkyNotepad.Views.Settings
         /// <param name="e"></param>
         private void DragRegion_Loaded(object sender, RoutedEventArgs e)
         {
-            // Hide default title bar.
-            CoreApplicationViewTitleBar coreTitleBar = CoreApplication.GetCurrentView().TitleBar;
-            coreTitleBar.ExtendViewIntoTitleBar = true;
-
-            // Set caption buttons background to transparent.
-            ApplicationViewTitleBar titleBar = ApplicationView.GetForCurrentView().TitleBar;
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-
-            // Set XAML element as a drag region.
-            Window.Current.SetTitleBar(DragRegion);
+            WindowHelper.SetCustomTitleBar(DragRegion);
         }
 
         /// <summary>
@@ -58,11 +47,11 @@ namespace SkyNotepad.Views.Settings
         /// </summary>
         /// <param name="sender">Navigation View</param>
         /// <param name="args"></param>
-        private void SettigsNavigationView_SelectionChanged(Microsoft.UI.Xaml.Controls.NavigationView sender, Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs args)
+        private void SettigsNavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
             if (args.IsSettingsSelected == false)
             {
-                var selectedItem = (Microsoft.UI.Xaml.Controls.NavigationViewItem)args.SelectedItem;
+                var selectedItem = (NavigationViewItem)args.SelectedItem;
                 switch (selectedItem.Content.ToString())
                 {
                     case "About":
@@ -73,6 +62,9 @@ namespace SkyNotepad.Views.Settings
                         break;
                     case "What's New":
                         ContentFrame.Navigate(typeof(WhatIsNewPage));
+                        break;
+                    case "Editor":
+                        ContentFrame.Navigate(typeof(EditorPage));
                         break;
                 }
             }
@@ -191,6 +183,7 @@ namespace SkyNotepad.Views.Settings
                     CloseButtonText = "OK",
                     DefaultButton = ContentDialogButton.Close
                 };
+                _ = DialogHelper.ShowAsync(CannotNavigateError, this.XamlRoot);
             }
             finally
             {

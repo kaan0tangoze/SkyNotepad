@@ -1,12 +1,10 @@
-﻿// Imported Librarys
+// Imported Librarys
 using System;
 using System.Threading.Tasks;
-using Windows.UI.Core;
-using Windows.UI.Xaml.Controls;
-using Windows.ApplicationModel.Core;
-using Microsoft.Toolkit.Uwp.Helpers;
+using Microsoft.UI.Xaml.Controls;
 
 // Projects Folders
+using SkyNotepad.Helpers;
 using SkyNotepad.Views.Dialogs;
 
 namespace SkyNotepad.Services
@@ -15,12 +13,15 @@ namespace SkyNotepad.Services
     {
         private static bool shown = false;
 
-        internal static async Task ShowIfAppropriateAsync()
+        internal static Task ShowIfAppropriateAsync()
         {
-            await CoreApplication.MainView.CoreWindow.Dispatcher.RunAsync(
-                CoreDispatcherPriority.Normal, async () =>
+            TaskCompletionSource tcs = new TaskCompletionSource();
+
+            App.MainWindow.DispatcherQueue.TryEnqueue(async () =>
+            {
+                try
                 {
-                    if (SystemInformation.Instance.IsAppUpdated && !shown)
+                    if (AppLaunchInfo.IsAppUpdated && !shown)
                     {
                         shown = true;
                         ContentDialog whatsNewDialog = new ContentDialog()
@@ -29,10 +30,17 @@ namespace SkyNotepad.Services
                             Content = new WhatsNewDialog(),
                             CloseButtonText = "Close"
                         };
-                        await whatsNewDialog.ShowAsync();
+                        await DialogHelper.ShowAsync(whatsNewDialog);
                     }
+                    tcs.SetResult();
                 }
-            );
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            });
+
+            return tcs.Task;
         }
     }
 }

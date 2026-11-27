@@ -1,11 +1,9 @@
-﻿// Imported Librarys
-using Windows.UI;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.ViewManagement;
-using Windows.ApplicationModel.Core;
-using Windows.ApplicationModel.DataTransfer;
-using Windows.Foundation;
+// Imported Librarys
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using SkyNotepad.Helpers;
 using SkyNotepad.Services;
 
 // The Blank Page item template is documented at https://go.microsoft.com/fwlink/?LinkId=402352&clcid=0x409
@@ -23,8 +21,22 @@ namespace SkyNotepad.Views
         public MainPage()
         {
             InitializeComponent();
-            ShareLoad();
-            ApplicationSettings.GetSettings("SpellCheck");
+            SharingService.ShareLoad(() => TextBox.Text);
+            RestoreSpellCheckSetting();
+        }
+
+        /// <summary>
+        /// Applies the saved Spell Check setting (it was saved on toggle but never read back)
+        /// </summary>
+        private void RestoreSpellCheckSetting()
+        {
+            // ApplicationSettings stores values as strings ("True" / "False")
+            if (bool.TryParse(ApplicationSettings.GetSettings("SpellCheck"), out bool isSpellCheckEnabled))
+            {
+                // Setting IsChecked from code does not raise Click, so the TextBox is updated explicitly
+                MenuItemSpellCheck.IsChecked = isSpellCheckEnabled;
+                TextBox.IsSpellCheckEnabled = isSpellCheckEnabled;
+            }
         }
 
         /// <summary>
@@ -34,23 +46,28 @@ namespace SkyNotepad.Views
         /// <param name="e">Loaded</param>
         private void MainPage_Loaded(object sender, RoutedEventArgs e)
         {
-            // Application View
-            ApplicationView appView = ApplicationView.GetForCurrentView();
-            
+            if (!AppWindowTitleBar.IsCustomizationSupported())
+            {
+                return;
+            }
+
+            // Title bar of the application window
+            AppWindowTitleBar titleBar = WindowHelper.AppWindow.TitleBar;
+
             // Default
-            appView.TitleBar.ButtonForegroundColor = Colors.Black;
+            titleBar.ButtonForegroundColor = Colors.Black;
             
             // Hover
-            appView.TitleBar.ButtonHoverForegroundColor = Colors.Black;
-            appView.TitleBar.ButtonHoverBackgroundColor = Colors.LightGray;
+            titleBar.ButtonHoverForegroundColor = Colors.Black;
+            titleBar.ButtonHoverBackgroundColor = Colors.LightGray;
 
             // Inactive
-            appView.TitleBar.ButtonInactiveBackgroundColor = Colors.White;
-            appView.TitleBar.ButtonInactiveForegroundColor = Colors.Black;
+            titleBar.ButtonInactiveBackgroundColor = Colors.White;
+            titleBar.ButtonInactiveForegroundColor = Colors.Black;
 
             // Pressed
-            appView.TitleBar.ButtonPressedBackgroundColor = Color.FromArgb(255, 225, 225, 225);
-            appView.TitleBar.ButtonPressedForegroundColor = Colors.Black;
+            titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 225, 225, 225);
+            titleBar.ButtonPressedForegroundColor = Colors.Black;
         }
 
         /// <summary>
@@ -60,16 +77,7 @@ namespace SkyNotepad.Views
         /// <param name="e">Loaded</param>
         private void DragRegion_Loaded(object sender, RoutedEventArgs e)
         {
-            // Hide default title bar.
-            CoreApplicationViewTitleBar coreTitleBar = CoreApplication.GetCurrentView().TitleBar;
-            coreTitleBar.ExtendViewIntoTitleBar = true;
-
-            // Set caption buttons background to transparent.
-            ApplicationViewTitleBar titleBar = ApplicationView.GetForCurrentView().TitleBar;
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-
-            // Set XAML element as a drag region.
-            Window.Current.SetTitleBar(DragRegion);
+            WindowHelper.SetCustomTitleBar(DragRegion);
         }
 
         /// <summary>
@@ -188,36 +196,13 @@ namespace SkyNotepad.Views
         }
 
         /// <summary>
-        /// Loads share service
-        /// </summary>
-        private void ShareLoad()
-        {
-            DataTransferManager dataTransferManager = DataTransferManager.GetForCurrentView();
-            dataTransferManager.DataRequested += new TypedEventHandler<DataTransferManager, DataRequestedEventArgs>(this.DataRequested);
-        }
-
-        /// <summary>
-        /// Data request for sharing service
-        /// </summary>
-        /// <param name="sender">Data Transfer Manager</param>
-        /// <param name="e">Data Requested</param>
-        private void DataRequested(DataTransferManager sender, DataRequestedEventArgs e)
-        {
-            DataRequest request = e.Request;
-            request.Data.Properties.Title = "SkyNotepad Sharing Service";
-            request.Data.Properties.Description = "Share your Document to selected people/E-Mail";
-            request.Data.SetText(TextBox.Text.ToString());
-        }
-
-        /// <summary>
-        /// Loads share service and shows share UI
+        /// Shows share UI
         /// </summary>
         /// <param name="sender">App Bar Button</param>
         /// <param name="e">Click</param>
         private void AppBarButtonShare_Click(object sender, RoutedEventArgs e)
         {
-            ShareLoad();
-            DataTransferManager.ShowShareUI();
+            SharingService.ShowShareUI();
         }
     }
 }

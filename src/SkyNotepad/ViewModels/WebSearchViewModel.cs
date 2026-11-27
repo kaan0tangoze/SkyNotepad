@@ -1,4 +1,4 @@
-﻿// Librarys
+// Librarys
 using System;
 using System.Windows.Input;
 using Windows.System;
@@ -38,85 +38,65 @@ namespace SkyNotepad.ViewModels
         /// <summary>
         /// Search selected text in Microsoft Bing
         /// </summary>
-        private async void MicrosoftBingSearch()
+        private void MicrosoftBingSearch()
         {
-            string searchString = Document.SelectedText;
-            if (searchString == string.Empty)
-            {
-                Uri defaultUri = new Uri("https://bing.com/");
-            }
-            else
-            {
-                Uri searchUri = new Uri("https://bing.com/search?q=" + searchString);
-                await Launcher.LaunchUriAsync(searchUri);
-            }
+            Search("https://bing.com/", "https://bing.com/search?q=");
         }
 
         /// <summary>
         /// Search selected text in Google
         /// </summary>
-        private async void GoogleSearch()
+        private void GoogleSearch()
         {
-            string searchString = Document.SelectedText;
-            if (searchString == string.Empty)
-            {
-                Uri defaultUri = new Uri("https://google.com/");
-            }
-            else
-            {
-                Uri searchUri = new Uri("https://google.com/search?q=" + searchString);
-                await Launcher.LaunchUriAsync(searchUri);
-            }
+            Search("https://google.com/", "https://google.com/search?q=");
         }
 
         /// <summary>
         /// Search selected text in DuckDuckGo
         /// </summary>
-        private async void DuckDuckSearch()
+        private void DuckDuckSearch()
         {
-            string searchString = Document.SelectedText;
-            if (searchString == string.Empty)
-            {
-                Uri defaultUri = new Uri("https://duckduckgo.com/");
-            }
-            else
-            {
-                Uri searchUri = new Uri("https://duckduckgo.com/" + searchString);
-                await Launcher.LaunchUriAsync(searchUri);
-            }
+            Search("https://duckduckgo.com/", "https://duckduckgo.com/?q=");
         }
 
         /// <summary>
         /// Search selected text in Yandex
         /// </summary>
-        private async void YandexSearch()
+        private void YandexSearch()
         {
-            string searchString = Document.SelectedText;
-            if (searchString == string.Empty)
-            {
-                Uri defaultUri = new Uri("https://yandex.com/");
-            }
-            else
-            {
-                Uri searchUri = new Uri("https://yandex.com/search/?text=" + searchString);
-                await Launcher.LaunchUriAsync(searchUri);
-            }
+            Search("https://yandex.com/", "https://yandex.com/search/?text=");
         }
 
         /// <summary>
         /// Search selected text in Yahoo
         /// </summary>
-        private async void YahooSearch()
+        private void YahooSearch()
         {
-            string searchString = Document.SelectedText;
-            if (searchString == string.Empty)
+            Search("https://search.yahoo.com/", "https://search.yahoo.com/search?p=");
+        }
+
+        /// <summary>
+        /// Opens the search engine in the default browser.
+        /// The selected text is URL-encoded, so spaces, &amp;, #, + and non-ASCII characters (ç, ş, ğ...) work.
+        /// If nothing is selected the home page of the search engine is opened.
+        /// </summary>
+        /// <param name="homeUrl">Home page of the search engine</param>
+        /// <param name="searchUrlPrefix">Search url up to and including the query parameter name, e.g. https://google.com/search?q=</param>
+        private async void Search(string homeUrl, string searchUrlPrefix)
+        {
+            try
             {
-                Uri defaultUri = new Uri("https://yahoo.com/");
+                string searchString = Document.SelectedText;
+
+                Uri uri = string.IsNullOrWhiteSpace(searchString)
+                    ? new Uri(homeUrl)
+                    : new Uri(searchUrlPrefix + Uri.EscapeDataString(searchString.Trim()));
+
+                await Launcher.LaunchUriAsync(uri);
             }
-            else
+            catch (Exception)
             {
-                Uri searchUri = new Uri("https://search.yahoo.com/search?p=" + searchString);
-                await Launcher.LaunchUriAsync(searchUri);
+                // async void: never let a failed launch (e.g. too long url) crash the app
             }
         }
     }

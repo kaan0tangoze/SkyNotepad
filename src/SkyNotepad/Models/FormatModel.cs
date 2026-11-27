@@ -1,5 +1,5 @@
-﻿// Librarys
-using Windows.UI.Xaml;
+// Librarys
+using Microsoft.UI.Xaml;
 
 // Project Librarys 
 using SkyNotepad.Helpers;
@@ -9,7 +9,8 @@ namespace SkyNotepad.Models
     public class FormatModel : ObservableObject
     {
         // Text Wrapping
-        private TextWrapping _wrap;
+        // (TextWrapping has no 0 value, so start with the TextBox default instead of default(TextWrapping))
+        private TextWrapping _wrap = TextWrapping.NoWrap;
         public TextWrapping Wrap
         {
             get { return _wrap; }

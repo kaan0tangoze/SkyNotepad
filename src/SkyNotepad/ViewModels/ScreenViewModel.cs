@@ -1,7 +1,6 @@
-﻿// Librarys
-using System;
+// Librarys
 using System.Windows.Input;
-using Windows.UI.ViewManagement;
+using Microsoft.UI.Windowing;
 
 // From Project
 using SkyNotepad.Helpers;
@@ -10,8 +9,8 @@ namespace SkyNotepad.ViewModels
 {
     public class ScreenViewModel
     {
-        // Application View
-        private ApplicationView AppView = ApplicationView.GetForCurrentView();
+        // Application Window (resolved on use, the window doesn't exist yet when the view model is created)
+        private AppWindow AppWindow => WindowHelper.AppWindow;
 
         // Menu Item Commands
         public ICommand FullScreenModeCommand { get; }
@@ -31,30 +30,28 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private void ToggleFullScreen()
         {
-            bool isInFullScreenMode = AppView.IsFullScreenMode;
-
-            if (isInFullScreenMode)
+            if (AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
             {
-                AppView.ExitFullScreenMode();
+                AppWindow.SetPresenter(AppWindowPresenterKind.Default);
             }
             else
             {
-                AppView.TryEnterFullScreenMode();
+                AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
             }
         }
 
         /// <summary>
         /// Toggle compact overlay mode on or off
         /// </summary>
-        private async void ToggleCompactOverlay()
+        private void ToggleCompactOverlay()
         {
-            if (ApplicationView.GetForCurrentView().ViewMode == ApplicationViewMode.CompactOverlay)
+            if (AppWindow.Presenter.Kind == AppWindowPresenterKind.CompactOverlay)
             {
-                await ApplicationView.GetForCurrentView().TryEnterViewModeAsync(ApplicationViewMode.Default);
+                AppWindow.SetPresenter(AppWindowPresenterKind.Default);
             }
             else
             {
-                await ApplicationView.GetForCurrentView().TryEnterViewModeAsync(ApplicationViewMode.CompactOverlay);
+                AppWindow.SetPresenter(AppWindowPresenterKind.CompactOverlay);
             }
         }
     }

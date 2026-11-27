@@ -1,13 +1,12 @@
-﻿<Page
+<Page
     x:Class="SkyNotepad.Views.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-    xmlns:controls="using:Microsoft.Toolkit.Uwp.UI.Controls"
+    xmlns:controls="using:CommunityToolkit.WinUI.UI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:viewmodel="using:SkyNotepad.ViewModels"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     Loaded="MainPage_Loaded"
@@ -65,7 +64,7 @@
                 Text="{Binding File.Document.AppTitle, UpdateSourceTrigger=PropertyChanged}" />
 
             <!--  Menu Bar  -->
-            <muxc:MenuBar
+            <MenuBar
                 x:Name="MenuBar"
                 x:Uid="MenuBar"
                 Grid.Column="0"
@@ -73,7 +72,7 @@
                 VerticalAlignment="Stretch"
                 CornerRadius="0">
                 <!--  File Menu  -->
-                <muxc:MenuBarItem
+                <MenuBarItem
                     x:Name="MenuFile"
                     x:Uid="MenuFile"
                     Title="File"
@@ -157,10 +156,10 @@
                                 Modifiers="Menu" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
-                </muxc:MenuBarItem>
+                </MenuBarItem>
 
                 <!--  Edit Menu  -->
-                <muxc:MenuBarItem
+                <MenuBarItem
                     x:Name="MenuEdit"
                     x:Uid="MenuEdit"
                     Title="Edit">
@@ -308,10 +307,10 @@
                             <KeyboardAccelerator Key="F5" IsEnabled="True" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
-                </muxc:MenuBarItem>
+                </MenuBarItem>
 
                 <!--  Format Menu  -->
-                <muxc:MenuBarItem
+                <MenuBarItem
                     x:Name="MenuFormat"
                     x:Uid="MenuFormat"
                     Title="Format"
@@ -337,10 +336,10 @@
                             <KeyboardAccelerator Key="X" Modifiers="Menu" />
                         </ToggleMenuFlyoutItem.KeyboardAccelerators>
                     </ToggleMenuFlyoutItem>
-                </muxc:MenuBarItem>
+                </MenuBarItem>
 
                 <!--  View Menu  -->
-                <muxc:MenuBarItem
+                <MenuBarItem
                     x:Name="MenuView"
                     x:Uid="MenuView"
                     Title="View"
@@ -363,8 +362,8 @@
                         x:Uid="MenuItemCompactOverlay"
                         Command="{Binding CompactOverlayCommand}"
                         Text="Compact Overlay" />
-                </muxc:MenuBarItem>
-            </muxc:MenuBar>
+                </MenuBarItem>
+            </MenuBar>
 
             <!--  Drag Region for Title Bar  -->
             <Grid
@@ -529,17 +528,17 @@
                 VerticalAlignment="Stretch"
                 Command="{Binding Help.SettingsCommand}">
                 <!--  Animated Icon  -->
-                <muxc:AnimatedIcon
+                <AnimatedIcon
                     x:Name="SettingsAnimatedIcon"
                     Width="16"
                     Height="16">
-                    <muxc:AnimatedIcon.Source>
+                    <AnimatedIcon.Source>
                         <animatedvisuals:AnimatedSettingsVisualSource />
-                    </muxc:AnimatedIcon.Source>
-                    <muxc:AnimatedIcon.FallbackIconSource>
-                        <muxc:FontIconSource Glyph="&#xE713;" />
-                    </muxc:AnimatedIcon.FallbackIconSource>
-                </muxc:AnimatedIcon>
+                    </AnimatedIcon.Source>
+                    <AnimatedIcon.FallbackIconSource>
+                        <FontIconSource Glyph="&#xE713;" />
+                    </AnimatedIcon.FallbackIconSource>
+                </AnimatedIcon>
                 <AppBarButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="I" Modifiers="Menu" />
                 </AppBarButton.KeyboardAccelerators>
@@ -563,7 +562,7 @@
                             x:Name="MarkdownTextBlock"
                             BorderThickness="0"
                             CornerRadius="0"
-                            Header1Foreground="{ThemeResource SystemControlForegroundAccentBrush}"
+                            Header1Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                             Text="{Binding ElementName=TextBox, Path=Text}" />
                     </Grid>
                 </ScrollViewer>

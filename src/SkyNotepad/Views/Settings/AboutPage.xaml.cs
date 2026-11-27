@@ -1,6 +1,6 @@
-﻿// Librarys
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
+// Librarys
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel;
 
 // The Blank Page item template is documented at https://go.microsoft.com/fwlink/?LinkId=234238
@@ -31,6 +31,9 @@ namespace SkyNotepad.Views.Settings
             int AppVersionRevision = Package.Current.Id.Version.Revision;
 
             TextBlockVersion.Text = $"Version: v{AppVersionMajor}.{AppVersionMinor}.{AppVersionBuild}.{AppVersionRevision}";
+
+            // Last Updated
+            TextBlockLastUpdated.Text = "22 November 2026";
         }
     }
 }

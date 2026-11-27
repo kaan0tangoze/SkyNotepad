@@ -1,10 +1,9 @@
-﻿// Librarys
+// Librarys
 using System.Windows.Input;
+using Microsoft.UI.Xaml.Controls;
 
 // From Project
 using SkyNotepad.Helpers;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml;
 using SkyNotepad.Views.Settings;
 
 namespace SkyNotepad.ViewModels
@@ -27,7 +26,7 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private void ViewSettings()
         {
-            if (Window.Current.Content is Frame rootFrame)
+            if (WindowHelper.RootFrame is Frame rootFrame)
             {
                 rootFrame.Navigate(typeof(SettingsPage));
             }

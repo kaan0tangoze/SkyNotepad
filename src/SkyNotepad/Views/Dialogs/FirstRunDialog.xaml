@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="SkyNotepad.Views.Dialogs.FirstRunDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -96,7 +96,7 @@
                         Margin="20"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource SystemAccentColor}"
+                        Background="{ThemeResource AccentFillColorDefaultBrush}"
                         Click="ButtonStartUsing_Click"
                         Content="Start using SkyNotepad"
                         FontSize="16"
@@ -108,7 +108,7 @@
                         Margin="20"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource SystemAccentColor}"
+                        Background="{ThemeResource AccentFillColorDefaultBrush}"
                         Click="ButtonWhatsNew_Click"
                         Content="What's New In This Version?"
                         Foreground="White" />

@@ -1,6 +1,6 @@
-﻿// Librarys
+// Librarys
+using System;
 using System.Collections.Generic;
-using Microsoft.Toolkit.Uwp.Helpers;
 
 namespace SkyNotepad.Services
 {
@@ -27,7 +27,7 @@ namespace SkyNotepad.Services
             /// This is a issue from Project Reunion here is the issue link:
             /// https://github.com/microsoft/ProjectReunion/issues/27
             /// </summary>
-            if (SystemInformation.Instance.OperatingSystemVersion.Build >= 19041)
+            if (Environment.OSVersion.Version.Build >= 19041)
             {
                 return true;
             }

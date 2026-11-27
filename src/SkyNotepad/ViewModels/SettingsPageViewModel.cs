@@ -1,6 +1,5 @@
-﻿// Librarys
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
+// Librarys
+using Microsoft.UI.Xaml.Controls;
 using System.Windows.Input;
 
 // Project Folders
@@ -26,7 +25,7 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private void GoBack()
         {
-            if (Window.Current.Content is Frame rootFrame && rootFrame.CanGoBack)
+            if (WindowHelper.RootFrame is Frame rootFrame && rootFrame.CanGoBack)
             {
                 rootFrame.GoBack();
             }
@@ -39,7 +38,7 @@ namespace SkyNotepad.ViewModels
                     CloseButtonText = "OK"
                 };
 
-                _ = ErrorCannotGoBackDialog.ShowAsync();
+                _ = DialogHelper.ShowAsync(ErrorCannotGoBackDialog);
             }
         }
     }

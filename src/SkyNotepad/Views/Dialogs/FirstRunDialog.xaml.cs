@@ -1,9 +1,7 @@
-﻿// Imported Librarys
-using Windows.UI;
-using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
-using Windows.UI.ViewManagement;
-using Windows.ApplicationModel.Core;
+// Imported Librarys
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using SkyNotepad.Helpers;
 using SkyNotepad.Views.Settings;
 using System;
 
@@ -28,16 +26,7 @@ namespace SkyNotepad.Views.Dialogs
         /// <param name="e">Loaded</param>
         private void DragRegion_Loaded(object sender, RoutedEventArgs e)
         {
-            // Hide default title bar.
-            CoreApplicationViewTitleBar coreTitleBar = CoreApplication.GetCurrentView().TitleBar;
-            coreTitleBar.ExtendViewIntoTitleBar = true;
-
-            // Set caption buttons background to transparent.
-            ApplicationViewTitleBar titleBar = ApplicationView.GetForCurrentView().TitleBar;
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-
-            // Set XAML element as a drag region.
-            Window.Current.SetTitleBar(DragRegion);
+            WindowHelper.SetCustomTitleBar(DragRegion);
         }
 
         /// <summary>
@@ -63,7 +52,7 @@ namespace SkyNotepad.Views.Dialogs
                 CloseButtonText = "Close"
             };
             WhatsNewDialog.Content = new WhatsNewDialog();
-            await WhatsNewDialog.ShowAsync();
+            await DialogHelper.ShowAsync(WhatsNewDialog, this.XamlRoot);
         }
     }
 }

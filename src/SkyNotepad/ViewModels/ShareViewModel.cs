@@ -1,6 +1,5 @@
-﻿// Librarys
+// Librarys
 using System.Windows.Input;
-using Windows.ApplicationModel.DataTransfer;
 
 // Project Folders
 using SkyNotepad.Helpers;
@@ -23,11 +22,11 @@ namespace SkyNotepad.ViewModels
 
         /// <summary>
         /// Shares text to selected people/e-mail
+        /// (SharingService.ShareLoad(...) has to be called once by the page that owns the text)
         /// </summary>
         private void Share()
         {
-            SharingService.ShareLoad();
-            DataTransferManager.ShowShareUI();
+            SharingService.ShowShareUI();
         }
     }
 }

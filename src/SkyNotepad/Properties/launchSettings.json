@@ -1,0 +1,7 @@
+{
+  "profiles": {
+    "SkyNotepad (Package)": {
+      "commandName": "MsixPackage"
+    }
+  }
+}

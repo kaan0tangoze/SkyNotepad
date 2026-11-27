@@ -1,12 +1,9 @@
-﻿// Imported Librarys
+// Imported Librarys
 using System;
 using System.Threading.Tasks;
-using Windows.ApplicationModel.Core;
-using Windows.UI.Core;
-using Windows.UI.Xaml.Controls;
-using Microsoft.Toolkit.Uwp.Helpers;
 
 // Project Folders
+using SkyNotepad.Helpers;
 using SkyNotepad.Views.Dialogs;
 
 namespace SkyNotepad.Services
@@ -15,19 +12,28 @@ namespace SkyNotepad.Services
     {
         private static bool IsShown = false;
 
-        internal static async Task ShowIfAppropriateAsync()
+        internal static Task ShowIfAppropriateAsync()
         {
-            await CoreApplication.MainView.CoreWindow.Dispatcher.RunAsync(
-                CoreDispatcherPriority.Normal, () =>
+            TaskCompletionSource tcs = new TaskCompletionSource();
+
+            App.MainWindow.DispatcherQueue.TryEnqueue(() =>
+            {
+                try
                 {
-                    if (SystemInformation.Instance.IsFirstRun && !IsShown)
+                    if (AppLaunchInfo.IsFirstRun && !IsShown)
                     {
                         IsShown = true;
-                        Frame frame = new Frame();
-                        frame.Navigate(typeof(FirstRunDialog));
+                        WindowHelper.RootFrame?.Navigate(typeof(FirstRunDialog));
                     }
+                    tcs.SetResult();
                 }
-            );
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            });
+
+            return tcs.Task;
         }
     }
 }
