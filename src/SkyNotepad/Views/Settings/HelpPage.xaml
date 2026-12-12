@@ -8,16 +8,23 @@
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     mc:Ignorable="d">
 
+    <Page.Resources>
+        <!--  Lets long shortcut names wrap when the window is narrow  -->
+        <DataTemplate x:Key="ShortcutItemTemplate">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+    </Page.Resources>
+
     <Grid>
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="48" />
-                    <RowDefinition Height="115" />
-                    <RowDefinition Height="380" />
-                    <RowDefinition Height="165" />
-                    <RowDefinition Height="125" />
-                    <RowDefinition Height="160" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -46,9 +53,10 @@
                         Text="Found a Bug?" />
 
                     <TextBlock
-                        Margin="13,0,0,0"
+                        Margin="13,0,13,13"
                         HorizontalAlignment="Left"
-                        VerticalAlignment="Stretch">
+                        VerticalAlignment="Stretch"
+                        TextWrapping="Wrap">
                         You can create issues to bug report, feature request or report a security vulnerability.<LineBreak />
                         If you found a bug/issue/security vulnerability or want to suggest an idea for this project visit<Hyperlink NavigateUri="https://github.com/AlperAkca79/SkyNotepad/issues/new/choose">here</Hyperlink>
                         and select a template for your issue.</TextBlock>
@@ -64,12 +72,12 @@
                     Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="350" />
-                        <ColumnDefinition Width="350" />
+                        <ColumnDefinition Width="*" MaxWidth="350" />
+                        <ColumnDefinition Width="*" MaxWidth="350" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="48" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <TextBlock
@@ -85,6 +93,7 @@
                     <!--  Right ListBox  -->
                     <ListBox
                         Grid.Row="1"
+                        ItemTemplate="{StaticResource ShortcutItemTemplate}"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         Background="{ThemeResource SkyCardBackgroundBrush}"
@@ -103,6 +112,7 @@
                     <ListBox
                         Grid.Row="1"
                         Grid.Column="1"
+                        ItemTemplate="{StaticResource ShortcutItemTemplate}"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         Background="{ThemeResource SkyCardBackgroundBrush}"
@@ -136,7 +146,10 @@
                         FontSize="18"
                         Text="How to Contribute?" />
 
-                    <TextBlock x:Name="TextBlockContributing" Margin="13">
+                    <TextBlock
+                        x:Name="TextBlockContributing"
+                        Margin="13"
+                        TextWrapping="Wrap">
                         You can contribute to SkyNotepad project by:<LineBreak />
                         - Report bugs/issues.<LineBreak />
                         - Create a pull request to help me.<LineBreak />
@@ -158,7 +171,10 @@
                         FontSize="18"
                         Text="How to Open Discussion?" />
 
-                    <TextBlock x:Name="TextBlockDiscussionText" Margin="13">
+                    <TextBlock
+                        x:Name="TextBlockDiscussionText"
+                        Margin="13"
+                        TextWrapping="Wrap">
                         You can open discussions to share ideas, chat about anything and everything, get votes from the community, and ask the community for help.<LineBreak />
                         If you want to open discussion visit<Hyperlink NavigateUri="https://github.com/AlperAkca79/SkyNotepad/discussions/new/choose">here</Hyperlink>
                         and select a template for your discussion.</TextBlock>
@@ -196,7 +212,7 @@
                         NavigateUri="https://github.com/AlperAkca79/" />
                     <HyperlinkButton
                         x:Name="HyperLinkButtonSecurityPolicy"
-                        Margin="13,0,0,0"
+                        Margin="13,0,0,13"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
                         Content="Security Policy"
