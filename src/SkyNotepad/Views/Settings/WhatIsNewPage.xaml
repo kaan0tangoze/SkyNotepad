@@ -14,7 +14,7 @@
                 <!--  Row Definitions for Grid  -->
                 <Grid.RowDefinitions>
                     <RowDefinition Height="48" />
-                    <RowDefinition Height="200" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -36,9 +36,9 @@
                     Background="White"
                     CornerRadius="5">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="40" />
-                        <RowDefinition Height="36" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!--  Changelog Title  -->
@@ -55,8 +55,9 @@
                     <TextBlock
                         x:Name="TextBlockIntroChangelog"
                         Grid.Row="1"
-                        Margin="10"
-                        FontSize="14">
+                        Margin="10,0"
+                        FontSize="14"
+                        TextWrapping="Wrap">
                         In this update we've update dialogs and fix some bugs.
                     </TextBlock>
 
@@ -64,8 +65,9 @@
                     <TextBlock
                         x:Name="TextBlockChangelogText"
                         Grid.Row="2"
-                        Margin="10"
-                        FontSize="14">
+                        Margin="10,0,10,10"
+                        FontSize="14"
+                        TextWrapping="Wrap">
                         <LineBreak />
                         • Fixed Some Bugs.<LineBreak />
                         • Added Whats New Dialog display service.<LineBreak />
