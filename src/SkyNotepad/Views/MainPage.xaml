@@ -7,6 +7,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:viewmodel="using:SkyNotepad.ViewModels"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     Loaded="MainPage_Loaded"
@@ -504,6 +505,35 @@
                 Click="AppBarButtonShare_Click"
                 Icon="Share" />
 
+            <!--  View / Editor switch, only shown for Markdown files  -->
+            <toolkit:Segmented
+                x:Name="MarkdownModeSelector"
+                Grid.Column="10"
+                Margin="8,0,0,0"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="Markdown mode"
+                SelectedIndex="1"
+                SelectionChanged="MarkdownModeSelector_SelectionChanged"
+                Visibility="Collapsed">
+                <toolkit:SegmentedItem
+                    x:Name="SegmentedItemView"
+                    Content="View"
+                    ToolTipService.ToolTip="Show formatted Markdown">
+                    <toolkit:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE890;" />
+                    </toolkit:SegmentedItem.Icon>
+                </toolkit:SegmentedItem>
+                <toolkit:SegmentedItem
+                    x:Name="SegmentedItemEditor"
+                    Content="Editor"
+                    ToolTipService.ToolTip="Edit Markdown source">
+                    <toolkit:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE70F;" />
+                    </toolkit:SegmentedItem.Icon>
+                </toolkit:SegmentedItem>
+            </toolkit:Segmented>
+
             <!--  Markdown Preview  -->
             <AppBarToggleButton
                 x:Name="AppBarButtonMarkdownPreview"
@@ -560,6 +590,7 @@
                             x:Name="MarkdownTextBlock"
                             BorderThickness="0"
                             CornerRadius="0"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             Header1Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                             Text="{Binding ElementName=TextBox, Path=Text}" />
                     </Grid>
@@ -579,6 +610,41 @@
                     Style="{StaticResource TextBoxStyle}"
                     Text="{Binding Document.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     TextWrapping="{Binding Format.Wrap}" />
+
+                <!--  Formatted Markdown, replaces the text editor in View mode  -->
+                <ScrollViewer
+                    x:Name="MarkdownViewer"
+                    HorizontalScrollBarVisibility="Disabled"
+                    HorizontalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="Collapsed">
+                    <Grid Padding="12,8,24,24">
+                        <!--  Keeps lines readable on wide windows, left aligned like the editor  -->
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="1000" />
+                        </Grid.ColumnDefinitions>
+                        <controls:MarkdownTextBlock
+                            x:Name="MarkdownViewerTextBlock"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            FontSize="15"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header1FontSize="32"
+                            Header1FontWeight="SemiBold"
+                            Header1Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header2FontSize="26"
+                            Header2FontWeight="SemiBold"
+                            Header2Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header3FontSize="21"
+                            Header3FontWeight="SemiBold"
+                            Header3Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header4FontSize="18"
+                            Header4FontWeight="SemiBold"
+                            Header4Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            IsTextSelectionEnabled="True"
+                            LinkClicked="MarkdownViewer_LinkClicked" />
+                    </Grid>
+                </ScrollViewer>
             </Grid>
         </SplitView>
     </Grid>

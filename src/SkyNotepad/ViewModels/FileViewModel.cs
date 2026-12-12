@@ -55,6 +55,7 @@ namespace SkyNotepad.ViewModels
         {
             Document.FileName = "Untitled";
             Document.FilePath = string.Empty;
+            Document.FileType = string.Empty;
             Document.Text = string.Empty;
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
@@ -68,6 +69,7 @@ namespace SkyNotepad.ViewModels
         {
             Document.FileName = "Untitled";
             Document.FilePath = string.Empty;
+            Document.FileType = string.Empty;
             Document.Text = string.Empty;
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
