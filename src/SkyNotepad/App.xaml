@@ -2,9 +2,34 @@
     x:Class="SkyNotepad.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:SkyNotepad"
-    RequestedTheme="Light">
+    xmlns:local="using:SkyNotepad">
     <Application.Resources>
-        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                Theme-aware brushes. Light keeps the original SkyNotepad colors,
+                Dark uses the Windows 11 (Fluent) dark palette.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="SkyEditorBackgroundBrush" Color="White" />
+                    <SolidColorBrush x:Key="SkyCardBackgroundBrush" Color="White" />
+                    <SolidColorBrush x:Key="SkyTitleForegroundBrush" Color="#0f5094" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="SkyEditorBackgroundBrush" Color="#1C1C1C" />
+                    <SolidColorBrush x:Key="SkyCardBackgroundBrush" Color="#2B2B2B" />
+                    <SolidColorBrush x:Key="SkyTitleForegroundBrush" Color="#99EBFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="SkyEditorBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="SkyCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="SkyTitleForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

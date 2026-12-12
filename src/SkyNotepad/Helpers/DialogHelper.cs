@@ -15,7 +15,15 @@ namespace SkyNotepad.Helpers
         /// <param name="xamlRoot">Optional XamlRoot, uses the main window content when null</param>
         public static async Task<ContentDialogResult> ShowAsync(ContentDialog dialog, XamlRoot xamlRoot = null)
         {
-            dialog.XamlRoot = xamlRoot ?? (App.MainWindow.Content as FrameworkElement)?.XamlRoot;
+            FrameworkElement root = App.MainWindow.Content as FrameworkElement;
+            dialog.XamlRoot = xamlRoot ?? root?.XamlRoot;
+
+            // Dialogs open in a popup and do not inherit the theme of the page, so pass it on
+            if (root != null)
+            {
+                dialog.RequestedTheme = root.RequestedTheme;
+            }
+
             return await dialog.ShowAsync();
         }
     }

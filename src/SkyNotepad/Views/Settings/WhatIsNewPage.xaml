@@ -33,7 +33,7 @@
                     x:Name="GridChangelogContent"
                     Grid.Row="1"
                     Margin="10"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="40" />

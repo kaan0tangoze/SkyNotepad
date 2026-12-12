@@ -1,6 +1,4 @@
 // Imported Librarys
-using Microsoft.UI;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SkyNotepad.Helpers;
@@ -40,34 +38,13 @@ namespace SkyNotepad.Views
         }
 
         /// <summary>
-        /// Changes application title bar buttons background/foreground colors when Main Page loadeds
+        /// Applies the saved theme (and matching title bar button colors) when Main Page loaded
         /// </summary>
         /// <param name="sender">Page</param>
         /// <param name="e">Loaded</param>
         private void MainPage_Loaded(object sender, RoutedEventArgs e)
         {
-            if (!AppWindowTitleBar.IsCustomizationSupported())
-            {
-                return;
-            }
-
-            // Title bar of the application window
-            AppWindowTitleBar titleBar = WindowHelper.AppWindow.TitleBar;
-
-            // Default
-            titleBar.ButtonForegroundColor = Colors.Black;
-            
-            // Hover
-            titleBar.ButtonHoverForegroundColor = Colors.Black;
-            titleBar.ButtonHoverBackgroundColor = Colors.LightGray;
-
-            // Inactive
-            titleBar.ButtonInactiveBackgroundColor = Colors.White;
-            titleBar.ButtonInactiveForegroundColor = Colors.Black;
-
-            // Pressed
-            titleBar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 225, 225, 225);
-            titleBar.ButtonPressedForegroundColor = Colors.Black;
+            ThemeService.ApplyTheme();
         }
 
         /// <summary>

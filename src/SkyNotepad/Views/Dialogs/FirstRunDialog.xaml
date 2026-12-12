@@ -54,7 +54,7 @@
                     VerticalAlignment="Top"
                     FontSize="48"
                     FontWeight="SemiBold"
-                    Foreground="#0f5094"
+                    Foreground="{ThemeResource SkyTitleForegroundBrush}"
                     Text="SkyNotepad" />
 
                 <!--  Text Grid  -->
@@ -64,7 +64,7 @@
                     Margin="10"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     BorderThickness="1"
                     CornerRadius="5">
                     <!--  First Run Dialog Text  -->
@@ -96,11 +96,10 @@
                         Margin="20"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource AccentFillColorDefaultBrush}"
                         Click="ButtonStartUsing_Click"
                         Content="Start using SkyNotepad"
                         FontSize="16"
-                        Foreground="White" />
+                        Style="{StaticResource AccentButtonStyle}" />
 
                     <!--  Whats New Button  -->
                     <Button
@@ -108,10 +107,9 @@
                         Margin="20"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource AccentFillColorDefaultBrush}"
                         Click="ButtonWhatsNew_Click"
                         Content="What's New In This Version?"
-                        Foreground="White" />
+                        Style="{StaticResource AccentButtonStyle}" />
                 </Grid>
             </Grid>
         </Grid>
