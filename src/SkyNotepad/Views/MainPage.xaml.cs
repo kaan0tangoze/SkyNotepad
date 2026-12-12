@@ -3,6 +3,7 @@ using System;
 using System.ComponentModel;
 using CommunityToolkit.WinUI.UI.Controls;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using SkyNotepad.Helpers;
 using SkyNotepad.Models;
@@ -20,6 +21,9 @@ namespace SkyNotepad.Views
     {
         // Document shown on the page
         private readonly DocumentModel document;
+
+        // True while a Markdown file is shown formatted instead of as source
+        private bool isMarkdownViewMode;
 
         /// <summary>
         /// Constructor for MainPage
@@ -42,7 +46,7 @@ namespace SkyNotepad.Views
             string.Equals(document.FileType, ".md", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Keeps the View / Editor switch and the formatted view in sync with the document
+        /// Keeps the View / Editor button and the formatted view in sync with the document
         /// </summary>
         /// <param name="sender">Document Model</param>
         /// <param name="e">Changed property</param>
@@ -53,9 +57,9 @@ namespace SkyNotepad.Views
                 if (!IsMarkdownFile)
                 {
                     // Other files can only be edited, and the next Markdown file starts in the editor
-                    MarkdownModeSelector.SelectedItem = SegmentedItemEditor;
+                    isMarkdownViewMode = false;
                 }
-                MarkdownModeSelector.Visibility = IsMarkdownFile ? Visibility.Visible : Visibility.Collapsed;
+                MarkdownModeButton.Visibility = IsMarkdownFile ? Visibility.Visible : Visibility.Collapsed;
                 UpdateMarkdownMode();
             }
             else if (e.PropertyName == nameof(DocumentModel.Text) && MarkdownViewer.Visibility == Visibility.Visible)
@@ -69,23 +73,27 @@ namespace SkyNotepad.Views
         /// <summary>
         /// Switches between the formatted view and the text editor
         /// </summary>
-        /// <param name="sender">Segmented</param>
-        /// <param name="e">Selection Changed</param>
-        private void MarkdownModeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        /// <param name="sender">Button</param>
+        /// <param name="e">Click</param>
+        private void MarkdownModeButton_Click(object sender, RoutedEventArgs e)
         {
-            // Also raised while the page is still being created
-            if (document != null)
-            {
-                UpdateMarkdownMode();
-            }
+            isMarkdownViewMode = !isMarkdownViewMode;
+            UpdateMarkdownMode();
         }
 
         /// <summary>
-        /// Shows the formatted view or the text editor, depending on the View / Editor switch
+        /// Shows the formatted view or the text editor, depending on the selected mode
         /// </summary>
         private void UpdateMarkdownMode()
         {
-            bool isView = IsMarkdownFile && ReferenceEquals(MarkdownModeSelector.SelectedItem, SegmentedItemView);
+            bool isView = IsMarkdownFile && isMarkdownViewMode;
+
+            // The button names the mode it switches to
+            string targetMode = isView ? "Editor" : "View";
+            MarkdownModeText.Text = targetMode;
+            MarkdownModeIcon.Glyph = isView ? "\uE70F" : "\uE890";
+            AutomationProperties.SetName(MarkdownModeButton, targetMode);
+            ToolTipService.SetToolTip(MarkdownModeButton, isView ? "Edit Markdown source" : "Show formatted Markdown");
 
             if (isView)
             {

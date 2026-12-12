@@ -7,7 +7,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:viewmodel="using:SkyNotepad.ViewModels"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     Loaded="MainPage_Loaded"
@@ -505,34 +504,23 @@
                 Click="AppBarButtonShare_Click"
                 Icon="Share" />
 
-            <!--  View / Editor switch, only shown for Markdown files  -->
-            <toolkit:Segmented
-                x:Name="MarkdownModeSelector"
+            <!--  View / Editor button, only shown for Markdown files. Names the mode it switches to  -->
+            <Button
+                x:Name="MarkdownModeButton"
                 Grid.Column="10"
                 Margin="8,0,0,0"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
-                AutomationProperties.Name="Markdown mode"
-                SelectedIndex="1"
-                SelectionChanged="MarkdownModeSelector_SelectionChanged"
+                Click="MarkdownModeButton_Click"
                 Visibility="Collapsed">
-                <toolkit:SegmentedItem
-                    x:Name="SegmentedItemView"
-                    Content="View"
-                    ToolTipService.ToolTip="Show formatted Markdown">
-                    <toolkit:SegmentedItem.Icon>
-                        <FontIcon Glyph="&#xE890;" />
-                    </toolkit:SegmentedItem.Icon>
-                </toolkit:SegmentedItem>
-                <toolkit:SegmentedItem
-                    x:Name="SegmentedItemEditor"
-                    Content="Editor"
-                    ToolTipService.ToolTip="Edit Markdown source">
-                    <toolkit:SegmentedItem.Icon>
-                        <FontIcon Glyph="&#xE70F;" />
-                    </toolkit:SegmentedItem.Icon>
-                </toolkit:SegmentedItem>
-            </toolkit:Segmented>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon
+                        x:Name="MarkdownModeIcon"
+                        FontSize="16"
+                        Glyph="&#xE890;" />
+                    <TextBlock x:Name="MarkdownModeText" Text="View" />
+                </StackPanel>
+            </Button>
 
             <!--  Markdown Preview  -->
             <AppBarToggleButton
