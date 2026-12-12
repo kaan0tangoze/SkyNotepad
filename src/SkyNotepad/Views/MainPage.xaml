@@ -504,6 +504,24 @@
                 Click="AppBarButtonShare_Click"
                 Icon="Share" />
 
+            <!--  View / Editor button, only shown for Markdown files. Names the mode it switches to  -->
+            <Button
+                x:Name="MarkdownModeButton"
+                Grid.Column="10"
+                Margin="8,0,0,0"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Click="MarkdownModeButton_Click"
+                Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon
+                        x:Name="MarkdownModeIcon"
+                        FontSize="16"
+                        Glyph="&#xE890;" />
+                    <TextBlock x:Name="MarkdownModeText" Text="View" />
+                </StackPanel>
+            </Button>
+
             <!--  Markdown Preview  -->
             <AppBarToggleButton
                 x:Name="AppBarButtonMarkdownPreview"
@@ -560,6 +578,7 @@
                             x:Name="MarkdownTextBlock"
                             BorderThickness="0"
                             CornerRadius="0"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             Header1Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                             Text="{Binding ElementName=TextBox, Path=Text}" />
                     </Grid>
@@ -579,6 +598,41 @@
                     Style="{StaticResource TextBoxStyle}"
                     Text="{Binding Document.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     TextWrapping="{Binding Format.Wrap}" />
+
+                <!--  Formatted Markdown, replaces the text editor in View mode  -->
+                <ScrollViewer
+                    x:Name="MarkdownViewer"
+                    HorizontalScrollBarVisibility="Disabled"
+                    HorizontalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="Collapsed">
+                    <Grid Padding="12,8,24,24">
+                        <!--  Keeps lines readable on wide windows, left aligned like the editor  -->
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="1000" />
+                        </Grid.ColumnDefinitions>
+                        <controls:MarkdownTextBlock
+                            x:Name="MarkdownViewerTextBlock"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            FontSize="15"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header1FontSize="32"
+                            Header1FontWeight="SemiBold"
+                            Header1Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header2FontSize="26"
+                            Header2FontWeight="SemiBold"
+                            Header2Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header3FontSize="21"
+                            Header3FontWeight="SemiBold"
+                            Header3Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            Header4FontSize="18"
+                            Header4FontWeight="SemiBold"
+                            Header4Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            IsTextSelectionEnabled="True"
+                            LinkClicked="MarkdownViewer_LinkClicked" />
+                    </Grid>
+                </ScrollViewer>
             </Grid>
         </SplitView>
     </Grid>
