@@ -66,6 +66,9 @@ namespace SkyNotepad.Views.Settings
                     case "Editor":
                         ContentFrame.Navigate(typeof(EditorPage));
                         break;
+                    case "Appearance":
+                        ContentFrame.Navigate(typeof(AppearancePage));
+                        break;
                 }
             }
         }
@@ -161,6 +164,15 @@ namespace SkyNotepad.Views.Settings
                     case "Shortcuts":
                         ContentFrame.Navigate(typeof(HelpPage));
                         NavigationItemHelp.IsSelected = true;
+                        break;
+
+                    // In AppearancePage.xaml
+                    case "Appearance":
+                    case "App Theme":
+                    case "Dark Mode":
+                    case "Light Mode":
+                        ContentFrame.Navigate(typeof(AppearancePage));
+                        NavigationItemAppearance.IsSelected = true;
                         break;
 
                     // In WhatsNewPage.xaml

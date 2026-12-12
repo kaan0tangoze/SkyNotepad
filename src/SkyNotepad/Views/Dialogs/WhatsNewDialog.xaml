@@ -8,7 +8,7 @@
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     mc:Ignorable="d">
 
-    <Grid Background="White">
+    <Grid>
         <TextBlock x:Name="ChangelogText">
             <LineBreak />
             • Fixed Some Bugs.<LineBreak />

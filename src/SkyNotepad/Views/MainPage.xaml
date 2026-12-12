@@ -11,7 +11,6 @@
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     Loaded="MainPage_Loaded"
     NavigationCacheMode="Required"
-    RequestedTheme="Light"
     mc:Ignorable="d">
 
     <!--  Data Context for MainPage.xaml  -->
@@ -26,14 +25,13 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="FontStyle" Value="Normal" />
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Foreground" Value="Black" />
             <Setter Property="CornerRadius" Value="0" />
             <Setter Property="AcceptsReturn" Value="True" />
         </Style>
     </Page.Resources>
 
     <!--  Main Grid  -->
-    <Grid Background="White">
+    <Grid Background="{ThemeResource SkyEditorBackgroundBrush}">
         <!--  Grid Row Definitions  -->
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />

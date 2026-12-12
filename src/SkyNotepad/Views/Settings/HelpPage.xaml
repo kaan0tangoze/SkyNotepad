@@ -36,7 +36,7 @@
                     Margin="5"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
                     <TextBlock
                         x:Name="TextBlockBugReport"
@@ -61,7 +61,7 @@
                     Margin="5"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="350" />
@@ -87,7 +87,7 @@
                         Grid.Row="1"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
-                        Background="White"
+                        Background="{ThemeResource SkyCardBackgroundBrush}"
                         IsHitTestVisible="False">
                         <x:String>(CTRL + N) Create New File</x:String>
                         <x:String>(CTRL + O) Open File</x:String>
@@ -105,7 +105,7 @@
                         Grid.Column="1"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
-                        Background="White"
+                        Background="{ThemeResource SkyCardBackgroundBrush}"
                         IsHitTestVisible="False">
                         <x:String>(CTRL + C) Copy Telected Text</x:String>
                         <x:String>(CTRL + V) Paste From Clipboard</x:String>
@@ -125,7 +125,7 @@
                     Margin="5"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
 
                     <TextBlock
@@ -148,7 +148,7 @@
                     x:Name="StackPanelDiscussion"
                     Grid.Row="4"
                     Margin="5"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
                     <TextBlock
                         x:Name="TextBlockHowToOpenDiscussion"
@@ -170,7 +170,7 @@
                     Margin="5"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
-                    Background="White"
+                    Background="{ThemeResource SkyCardBackgroundBrush}"
                     CornerRadius="5">
                     <TextBlock
                         x:Name="TextBlockOtherLinks"

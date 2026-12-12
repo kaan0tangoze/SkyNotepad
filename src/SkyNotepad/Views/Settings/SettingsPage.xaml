@@ -85,6 +85,16 @@
                     Content="Editor"
                     Icon="Edit"
                     Tag="NavItemEditor" />
+
+                <!--  Navigation Item Appearance  -->
+                <NavigationViewItem
+                    x:Name="NavigationItemAppearance"
+                    Content="Appearance"
+                    Tag="NavItemAppearance">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <!--  Footer Menu Items  -->

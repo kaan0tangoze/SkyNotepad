@@ -2,6 +2,7 @@ using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using SkyNotepad.Services;
 using SkyNotepad.Views;
 
 namespace SkyNotepad
@@ -45,6 +46,9 @@ namespace SkyNotepad
             Frame rootFrame = new Frame();
             rootFrame.NavigationFailed += OnNavigationFailed;
             MainWindow.Content = rootFrame;
+
+            // Apply the saved theme (Light, Dark or the Windows setting)
+            ThemeService.ApplyTheme();
 
             rootFrame.Navigate(typeof(MainPage), args.Arguments);
 
