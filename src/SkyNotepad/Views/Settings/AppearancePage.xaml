@@ -11,12 +11,13 @@
     mc:Ignorable="d">
 
     <ScrollViewer>
-        <!--  Left aligned with a max width, like the Windows 11 Settings app  -->
-        <StackPanel
-            MaxWidth="1000"
-            Margin="24,16,24,24"
-            HorizontalAlignment="Left"
-            Spacing="4">
+        <!--  Fills the width up to 1000 and stays left aligned, like the Windows 11 Settings app  -->
+        <Grid Margin="24,16,24,24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1000" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Spacing="4">
             <!--  Section Title  -->
             <TextBlock
                 Margin="1,0,0,8"
@@ -42,5 +43,6 @@
                 </ComboBox>
             </controls:SettingsCard>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>
