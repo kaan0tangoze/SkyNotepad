@@ -11,9 +11,11 @@
     mc:Ignorable="d">
 
     <ScrollViewer>
+        <!--  Left aligned with a max width, like the Windows 11 Settings app  -->
         <StackPanel
             MaxWidth="1000"
             Margin="24,16,24,24"
+            HorizontalAlignment="Left"
             Spacing="4">
             <!--  Section Title  -->
             <TextBlock
