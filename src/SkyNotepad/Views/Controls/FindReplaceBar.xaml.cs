@@ -25,6 +25,9 @@ namespace SkyNotepad.Views.Controls
         // Token of the Visibility callback of the target
         private long targetVisibilityToken;
 
+        // "Replaced N", shown until the next search or change by the user
+        private string replacedNote;
+
         /// <summary>
         /// Constructor for FindReplaceBar
         /// </summary>
@@ -82,6 +85,8 @@ namespace SkyNotepad.Views.Controls
             {
                 return;
             }
+
+            replacedNote = null;
 
             // Selected text (one line only) becomes the text to find, like in Notepad
             string selected = target.SelectedText;
@@ -164,6 +169,7 @@ namespace SkyNotepad.Views.Controls
                 return;
             }
 
+            replacedNote = null;
             string text = target.Text;
             int start = forward ? target.SelectionStart + target.SelectionLength : target.SelectionStart;
             int index = TextSearch.FindNext(text, Query, start, forward, MatchCase);
@@ -195,13 +201,18 @@ namespace SkyNotepad.Views.Controls
                 return;
             }
 
-            // The rectangle is in the coordinates of the text, without the scroll offset.
+            // Measured against the first character, the position is the same whether the
+            // rectangles include the current scroll offset or not: it is the place of the match
+            // in the text, which is what the offsets of the scroll viewer count.
             // UpdateLayout makes sure it is measured with the current text.
             target.UpdateLayout();
             Windows.Foundation.Rect rect;
             try
             {
-                rect = target.GetRectFromCharacterIndex(index, false);
+                Windows.Foundation.Rect match = target.GetRectFromCharacterIndex(index, false);
+                Windows.Foundation.Rect origin = target.GetRectFromCharacterIndex(0, false);
+                rect = new Windows.Foundation.Rect(
+                    match.X - origin.X, match.Y - origin.Y, match.Width, match.Height);
             }
             catch (ArgumentException)
             {
@@ -240,6 +251,11 @@ namespace SkyNotepad.Views.Controls
             if (!IsOpen || target == null || string.IsNullOrEmpty(FindTextBox.Text))
             {
                 ResultText.Text = string.Empty;
+                return;
+            }
+            if (replacedNote != null)
+            {
+                ResultText.Text = replacedNote;
                 return;
             }
 
@@ -307,7 +323,8 @@ namespace SkyNotepad.Views.Controls
                 targetScrollViewer.ChangeView(null, offset, null, true);
             }
 
-            ResultText.Text = count == 1 ? "Replaced 1" : $"Replaced {count}";
+            replacedNote = count == 1 ? "Replaced 1" : $"Replaced {count}";
+            ResultText.Text = replacedNote;
         }
 
         private void SetReplaceVisible(bool visible)
@@ -321,17 +338,38 @@ namespace SkyNotepad.Views.Controls
 
         private void Target_TextChanged(object sender, TextChangedEventArgs e)
         {
+            ClearReplacedNoteIfUserChange();
             UpdateResultText();
         }
 
         private void Target_SelectionChanged(object sender, RoutedEventArgs e)
         {
+            ClearReplacedNoteIfUserChange();
             UpdateResultText();
+        }
+
+        /// <summary>
+        /// Changes made while the editor has the focus come from the user, not from Replace all
+        /// </summary>
+        private void ClearReplacedNoteIfUserChange()
+        {
+            if (target != null && target.FocusState != FocusState.Unfocused)
+            {
+                replacedNote = null;
+            }
         }
 
         private void FindTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            // Search as you type, starting from the beginning of the current selection
+            SearchFromSelection();
+        }
+
+        /// <summary>
+        /// Search as you type, starting from the beginning of the current selection
+        /// </summary>
+        private void SearchFromSelection()
+        {
+            replacedNote = null;
             if (target != null && !string.IsNullOrEmpty(FindTextBox.Text))
             {
                 int index = TextSearch.FindNext(target.Text, Query, target.SelectionStart, true, MatchCase);
@@ -345,7 +383,8 @@ namespace SkyNotepad.Views.Controls
 
         private void MatchCaseButton_Click(object sender, RoutedEventArgs e)
         {
-            UpdateResultText();
+            // The selected match may no longer match: select the nearest one that does
+            SearchFromSelection();
         }
 
         private void ToggleReplaceButton_Click(object sender, RoutedEventArgs e)
@@ -400,7 +439,7 @@ namespace SkyNotepad.Views.Controls
                     {
                         ReplaceAll();
                     }
-                    else if (e.OriginalSource == ReplaceTextBox)
+                    else if (ReferenceEquals(e.OriginalSource, ReplaceTextBox))
                     {
                         ReplaceCurrent();
                     }
@@ -410,6 +449,19 @@ namespace SkyNotepad.Views.Controls
                     }
                     e.Handled = true;
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Shift+F3 is Find previous. The find and replace boxes would also change the case of
+        /// their selected text with it, so they never get the key.
+        /// </summary>
+        private void Card_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.F3 && IsKeyDown(VirtualKey.Shift))
+            {
+                Find(false);
+                e.Handled = true;
             }
         }
 

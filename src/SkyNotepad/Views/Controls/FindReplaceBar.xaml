@@ -43,6 +43,7 @@
         BorderThickness="1"
         CornerRadius="8"
         KeyDown="Card_KeyDown"
+        PreviewKeyDown="Card_PreviewKeyDown"
         Translation="0,0,32">
         <Border.Shadow>
             <ThemeShadow />
@@ -76,11 +77,11 @@
                     Glyph="&#xE76C;" />
             </ToggleButton>
 
-            <!--  Find box with the result count inside  -->
+            <!--  Find box with the result count inside, left of the box's clear button  -->
             <Grid Grid.Row="0" Grid.Column="1">
                 <TextBox
                     x:Name="FindTextBox"
-                    Padding="10,5,72,6"
+                    Padding="10,5,104,6"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="Find"
                     IsSpellCheckEnabled="False"
@@ -88,7 +89,7 @@
                     TextChanged="FindTextBox_TextChanged" />
                 <TextBlock
                     x:Name="ResultText"
-                    Margin="0,0,12,0"
+                    Margin="0,0,40,0"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     FontSize="12"
