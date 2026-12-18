@@ -9,8 +9,63 @@ namespace SkyNotepad.Models
         public string Text
         {
             get { return _text; }
-            set { OnPropertyChanged(ref _text, value); }
+            set
+            {
+                OnPropertyChanged(ref _text, value);
+                UpdateIsDirty();
+            }
 
+        }
+
+        // Text as it was last opened or saved, used to find unsaved changes
+        private string _savedText = string.Empty;
+
+        private bool _isDirty;
+        /// <summary>
+        /// True when the text has changes that are not saved yet
+        /// </summary>
+        public bool IsDirty
+        {
+            get { return _isDirty; }
+            private set
+            {
+                if (_isDirty != value)
+                {
+                    OnPropertyChanged(ref _isDirty, value);
+                    UpdateAppTitle();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Marks the current text as saved (after New, Open and Save)
+        /// </summary>
+        public void MarkAsSaved()
+        {
+            _savedText = NormalizeLineEndings(Text);
+            UpdateIsDirty();
+            UpdateAppTitle();
+        }
+
+        /// <summary>
+        /// Sets the title shown in the title bar. A "*" in front means unsaved changes, as in Windows Notepad.
+        /// </summary>
+        public void UpdateAppTitle()
+        {
+            AppTitle = (IsDirty ? "*" : string.Empty) + FileName + " - SkyNotepad Preview";
+        }
+
+        private void UpdateIsDirty()
+        {
+            IsDirty = NormalizeLineEndings(_text) != _savedText;
+        }
+
+        /// <summary>
+        /// The TextBox turns line breaks into "\r", so "\r\n" in a file would look like a change without this
+        /// </summary>
+        private static string NormalizeLineEndings(string text)
+        {
+            return (text ?? string.Empty).Replace("\r\n", "\r").Replace('\n', '\r');
         }
 
         private string _selectedText;

@@ -9,6 +9,11 @@ namespace SkyNotepad.Helpers
     public static class DialogHelper
     {
         /// <summary>
+        /// True while a dialog is shown. WinUI allows only one ContentDialog at a time.
+        /// </summary>
+        public static bool IsDialogOpen { get; private set; }
+
+        /// <summary>
         /// Shows a ContentDialog. In WinUI 3 a ContentDialog must have its XamlRoot set before ShowAsync.
         /// </summary>
         /// <param name="dialog">Dialog to show</param>
@@ -24,7 +29,15 @@ namespace SkyNotepad.Helpers
                 dialog.RequestedTheme = root.RequestedTheme;
             }
 
-            return await dialog.ShowAsync();
+            IsDialogOpen = true;
+            try
+            {
+                return await dialog.ShowAsync();
+            }
+            finally
+            {
+                IsDialogOpen = false;
+            }
         }
     }
 }
