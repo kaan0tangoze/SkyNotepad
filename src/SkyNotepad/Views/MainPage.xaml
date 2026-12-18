@@ -107,59 +107,39 @@
                     <MenuFlyoutItem
                         x:Name="MenuItemNew"
                         x:Uid="MenuItemNew"
+                        KeyboardAcceleratorTextOverride="Ctrl+N"
                         Command="{Binding NewCommand}"
                         Icon="Page2"
                         Text="New">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="N"
-                                IsEnabled="True"
-                                Modifiers="Control" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
 
                     <!--  Open  -->
                     <MenuFlyoutItem
                         x:Name="MenuItemOpen"
                         x:Uid="MenuItemOpen"
+                        KeyboardAcceleratorTextOverride="Ctrl+O"
                         Command="{Binding OpenCommand}"
                         Icon="OpenFile"
                         Text="Open...">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="O"
-                                IsEnabled="True"
-                                Modifiers="Control" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
 
                     <!--  Save  -->
                     <MenuFlyoutItem
                         x:Name="MenuItemSave"
                         x:Uid="MenuItemSave"
+                        KeyboardAcceleratorTextOverride="Ctrl+S"
                         Command="{Binding SaveCommand}"
                         Icon="Save"
                         Text="Save">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="S"
-                                IsEnabled="True"
-                                Modifiers="Control" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
 
                     <!--  Save As  -->
                     <MenuFlyoutItem
                         x:Name="MenuItemSaveAs"
                         x:Uid="MenuItemSaveAs"
+                        KeyboardAcceleratorTextOverride="Ctrl+Alt+S"
                         Command="{Binding SaveAsCommand}"
                         Text="Save As Copy">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="S"
-                                IsEnabled="True"
-                                Modifiers="Control, Menu" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE792;" />
                         </MenuFlyoutItem.Icon>

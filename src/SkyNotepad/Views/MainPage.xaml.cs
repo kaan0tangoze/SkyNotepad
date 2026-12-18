@@ -68,6 +68,39 @@ namespace SkyNotepad.Views
 
             // Asks to save unsaved changes when the window is closed (X button, Alt+F4, taskbar)
             WindowHelper.AppWindow.Closing += AppWindow_Closing;
+
+            AddFileShortcuts();
+        }
+
+        /// <summary>
+        /// Adds Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Alt+S to the page. On the File menu items they only worked
+        /// after the menu was opened once, because WinUI creates the menu items on first open.
+        /// </summary>
+        private void AddFileShortcuts()
+        {
+            // No shortcut tooltip on the whole page, the File menu shows the shortcuts
+            KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+
+            FileViewModel file = ((MainViewModel)DataContext).File;
+            AddShortcut(Windows.System.VirtualKey.N, Windows.System.VirtualKeyModifiers.Control, file.NewCommand);
+            AddShortcut(Windows.System.VirtualKey.O, Windows.System.VirtualKeyModifiers.Control, file.OpenCommand);
+            AddShortcut(Windows.System.VirtualKey.S, Windows.System.VirtualKeyModifiers.Control, file.SaveCommand);
+            AddShortcut(Windows.System.VirtualKey.S, Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Menu, file.SaveAsCommand);
+        }
+
+        private void AddShortcut(Windows.System.VirtualKey key, Windows.System.VirtualKeyModifiers modifiers, System.Windows.Input.ICommand command)
+        {
+            KeyboardAccelerator accelerator = new KeyboardAccelerator() { Key = key, Modifiers = modifiers };
+            accelerator.Invoked += (sender, args) =>
+            {
+                args.Handled = true;
+                // A second dialog or picker cannot open while one is shown
+                if (!DialogHelper.IsDialogOpen)
+                {
+                    command.Execute(null);
+                }
+            };
+            KeyboardAccelerators.Add(accelerator);
         }
 
         /// <summary>
