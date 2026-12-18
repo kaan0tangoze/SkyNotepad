@@ -42,6 +42,30 @@
                     <ComboBoxItem Content="Use system setting" Tag="System" />
                 </ComboBox>
             </controls:SettingsCard>
+
+            <!--  Markdown Section Title  -->
+            <TextBlock
+                Margin="1,24,0,8"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="Markdown" />
+
+            <!--  Side of the preview in the Split mode  -->
+            <controls:SettingsCard
+                x:Name="SettingsCardMarkdownPreviewPosition"
+                Description="Where the formatted preview is shown when source and preview are side by side"
+                Header="Preview position in split view">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE89A;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox
+                    x:Name="ComboBoxMarkdownPreviewPosition"
+                    MinWidth="200"
+                    AutomationProperties.Name="Preview position in split view"
+                    SelectionChanged="ComboBoxMarkdownPreviewPosition_SelectionChanged">
+                    <ComboBoxItem Content="Right" Tag="Right" />
+                    <ComboBoxItem Content="Left" Tag="Left" />
+                </ComboBox>
+            </controls:SettingsCard>
         </StackPanel>
         </Grid>
     </ScrollViewer>
