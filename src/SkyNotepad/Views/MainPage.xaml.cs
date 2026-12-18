@@ -1,6 +1,7 @@
 // Imported Librarys
 using System;
 using System.ComponentModel;
+using System.Linq;
 using CommunityToolkit.WinUI.UI.Controls;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -12,6 +13,8 @@ using SkyNotepad.Helpers;
 using SkyNotepad.Models;
 using SkyNotepad.Services;
 using SkyNotepad.ViewModels;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 
 // The Blank Page item template is documented at https://go.microsoft.com/fwlink/?LinkId=402352&clcid=0x409
 
@@ -58,6 +61,62 @@ namespace SkyNotepad.Views
             document = ((MainViewModel)DataContext).File.Document;
             document.PropertyChanged += Document_PropertyChanged;
             ActualThemeChanged += (sender, args) => UpdateMarkdownTheme();
+
+            // The TextBox handles drag events itself, so they would not reach the grid otherwise
+            RootGrid.AddHandler(DragOverEvent, new DragEventHandler(RootGrid_DragOver), true);
+            RootGrid.AddHandler(DropEvent, new DragEventHandler(RootGrid_Drop), true);
+        }
+
+        /// <summary>
+        /// Accepts files dragged over the window. Dragged text is left to the TextBox.
+        /// </summary>
+        /// <param name="sender">Root Grid</param>
+        /// <param name="e">Drag Over</param>
+        private void RootGrid_DragOver(object sender, DragEventArgs e)
+        {
+            if (e.DataView.Contains(StandardDataFormats.StorageItems))
+            {
+                e.AcceptedOperation = DataPackageOperation.Copy;
+                e.DragUIOverride.Caption = "Open";
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// Opens the first file dropped onto the window
+        /// </summary>
+        /// <param name="sender">Root Grid</param>
+        /// <param name="e">Drop</param>
+        private async void RootGrid_Drop(object sender, DragEventArgs e)
+        {
+            if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+            {
+                return;
+            }
+            e.Handled = true;
+
+            // Keeps the drag data available while it is read asynchronously
+            var deferral = e.GetDeferral();
+            StorageFile storageFile;
+            try
+            {
+                var items = await e.DataView.GetStorageItemsAsync();
+                // Folders are skipped; only one document can be open at a time
+                storageFile = items.OfType<StorageFile>().FirstOrDefault();
+            }
+            catch
+            {
+                storageFile = null;
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+
+            if (storageFile != null)
+            {
+                await ((MainViewModel)DataContext).File.OpenDroppedFileAsync(storageFile);
+            }
         }
 
         /// <summary>
