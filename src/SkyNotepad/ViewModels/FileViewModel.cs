@@ -57,6 +57,7 @@ namespace SkyNotepad.ViewModels
             Document.FilePath = string.Empty;
             Document.FileType = string.Empty;
             Document.Text = string.Empty;
+            Document.LineEnding = "\r\n";
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
             Document.MarkAsSaved();
@@ -76,6 +77,7 @@ namespace SkyNotepad.ViewModels
             Document.FilePath = string.Empty;
             Document.FileType = string.Empty;
             Document.Text = string.Empty;
+            Document.LineEnding = "\r\n";
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
             Document.MarkAsSaved();
@@ -124,7 +126,7 @@ namespace SkyNotepad.ViewModels
                 try
                 {
                     StorageFile storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(Document.FileToken);
-                    await FileIO.WriteTextAsync(storageFile, Document.Text);
+                    await FileIO.WriteTextAsync(storageFile, Document.GetTextForSave());
                     Document.MarkAsSaved();
                     return true;
                 }
@@ -165,7 +167,7 @@ namespace SkyNotepad.ViewModels
                 if (storageFile != null)
                 {
                     CachedFileManager.DeferUpdates(storageFile);
-                    await FileIO.WriteTextAsync(storageFile, Document.Text);
+                    await FileIO.WriteTextAsync(storageFile, Document.GetTextForSave());
                     FileUpdateStatus updateStatus = await CachedFileManager.CompleteUpdatesAsync(storageFile);
                     Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
                     Document.FileName = storageFile.Name;
@@ -262,7 +264,9 @@ namespace SkyNotepad.ViewModels
             var stream = await storageFile.OpenAsync(FileAccessMode.Read);
             using (StreamReader sReader = new StreamReader(stream.AsStream()))
             {
-                Document.Text = sReader.ReadToEnd();
+                string text = sReader.ReadToEnd();
+                Document.LineEnding = DocumentModel.DetectLineEnding(text);
+                Document.Text = text;
             }
 
             // Without a token "Save" has no file to write to (it used to throw for opened files)
