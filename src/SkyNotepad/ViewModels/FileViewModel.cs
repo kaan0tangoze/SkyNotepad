@@ -39,8 +39,8 @@ namespace SkyNotepad.ViewModels
         {
             Document = _document;
             NewCommand = new RelayCommand(NewFile);
-            SaveCommand = new RelayCommand(SaveFile);
-            SaveAsCommand = new RelayCommand(SaveFileAs);
+            SaveCommand = new RelayCommand(async () => await SaveAsync());
+            SaveAsCommand = new RelayCommand(async () => await SaveAsAsync());
             OpenCommand = new RelayCommand(OpenFile);
             ExitRequestCommand = new RelayCommand(ExitRequest);
             ExitCommand = new RelayCommand(Exit); 
@@ -59,27 +59,65 @@ namespace SkyNotepad.ViewModels
             Document.Text = string.Empty;
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
-            Document.AppTitle = Document.FileName + " - SkyNotepad Preview";
+            Document.MarkAsSaved();
         }
 
         /// <summary>
         /// Creates new file
         /// </summary>
-        private void NewFile()
+        private async void NewFile()
         {
+            if (!await ConfirmDiscardChangesAsync())
+            {
+                return;
+            }
+
             Document.FileName = "Untitled";
             Document.FilePath = string.Empty;
             Document.FileType = string.Empty;
             Document.Text = string.Empty;
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
-            Document.AppTitle = Document.FileName + " - SkyNotepad Preview";
+            Document.MarkAsSaved();
+        }
+
+        /// <summary>
+        /// Asks to save the unsaved changes before they are replaced or closed
+        /// </summary>
+        /// <returns>True when the caller can go on, false when the user pressed Cancel or the save failed</returns>
+        public async Task<bool> ConfirmDiscardChangesAsync()
+        {
+            if (!Document.IsDirty)
+            {
+                return true;
+            }
+
+            ContentDialog saveDialog = new ContentDialog()
+            {
+                Title = "SkyNotepad",
+                Content = "Do you want to save changes to " + Document.FileName + "?",
+                PrimaryButtonText = "Save",
+                SecondaryButtonText = "Don't save",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary
+            };
+
+            switch (await DialogHelper.ShowAsync(saveDialog))
+            {
+                case ContentDialogResult.Primary:
+                    return await SaveAsync();
+                case ContentDialogResult.Secondary:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>
         /// Saves current file
         /// </summary>
-        private async void SaveFile()
+        /// <returns>True when the file was saved</returns>
+        private async Task<bool> SaveAsync()
         {
             if (Document.IsSaved == true)
             {
@@ -87,23 +125,27 @@ namespace SkyNotepad.ViewModels
                 {
                     StorageFile storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(Document.FileToken);
                     await FileIO.WriteTextAsync(storageFile, Document.Text);
+                    Document.MarkAsSaved();
+                    return true;
                 }
                 catch
                 {
-                    // async void: an unhandled exception here would crash the app
+                    // Called from async void commands: an unhandled exception here would crash the app
                     await ShowErrorDialogAsync("File Couldn't Saved! Try Again.", SaveCommand);
+                    return false;
                 }
             }
             else
             {
-                SaveFileAs();
+                return await SaveAsAsync();
             }
         }
 
         /// <summary>
         /// Saves copy of current file
         /// </summary>
-        private async void SaveFileAs()
+        /// <returns>True when the file was saved</returns>
+        private async Task<bool> SaveAsAsync()
         {
             try
             {
@@ -131,12 +173,16 @@ namespace SkyNotepad.ViewModels
                     Document.FileType = storageFile.FileType;
                     Document.DateCreated = storageFile.DateCreated.ToString();
                     Document.IsSaved = true;
-                    Document.AppTitle = Document.FileName + " - SkyNotepad Preview";
+                    Document.MarkAsSaved();
+                    return true;
                 }
+                // Picker closed without a file
+                return false;
             }
             catch
             {
                 await ShowErrorDialogAsync("File Couldn't Saved! Try Again.", SaveAsCommand);
+                return false;
             }
         }
 
@@ -145,6 +191,11 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private async void OpenFile()
         {
+            if (!await ConfirmDiscardChangesAsync())
+            {
+                return;
+            }
+
             try
             {
                 FileOpenPicker openPicker = new FileOpenPicker()
@@ -186,6 +237,11 @@ namespace SkyNotepad.ViewModels
                 return;
             }
 
+            if (!await ConfirmDiscardChangesAsync())
+            {
+                return;
+            }
+
             try
             {
                 await LoadFileAsync(storageFile);
@@ -216,7 +272,7 @@ namespace SkyNotepad.ViewModels
             Document.FileType = storageFile.FileType;
             Document.DateCreated = storageFile.DateCreated.ToString();
             Document.IsSaved = true;
-            Document.AppTitle = Document.FileName + " - SkyNotepad Preview";
+            Document.MarkAsSaved();
         }
 
         /// <summary>
@@ -259,6 +315,16 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private async void ExitRequest()
         {
+            if (Document.IsDirty)
+            {
+                // The save dialog already asks, so a second "Exit?" dialog is not needed
+                if (await ConfirmDiscardChangesAsync())
+                {
+                    Exit();
+                }
+                return;
+            }
+
             ContentDialog saveRememberDialog = new ContentDialog()
             {
                 Title = "Warning",

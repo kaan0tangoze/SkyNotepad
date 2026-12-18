@@ -65,6 +65,37 @@ namespace SkyNotepad.Views
             // The TextBox handles drag events itself, so they would not reach the grid otherwise
             RootGrid.AddHandler(DragOverEvent, new DragEventHandler(RootGrid_DragOver), true);
             RootGrid.AddHandler(DropEvent, new DragEventHandler(RootGrid_Drop), true);
+
+            // Asks to save unsaved changes when the window is closed (X button, Alt+F4, taskbar)
+            WindowHelper.AppWindow.Closing += AppWindow_Closing;
+        }
+
+        /// <summary>
+        /// Stops the window from closing while there are unsaved changes, then asks to save them
+        /// </summary>
+        /// <param name="sender">App Window</param>
+        /// <param name="args">Closing</param>
+        private async void AppWindow_Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+        {
+            FileViewModel file = ((MainViewModel)DataContext).File;
+            if (!file.Document.IsDirty)
+            {
+                return;
+            }
+
+            // The event can not wait for the dialog, so the window stays open and closes after the answer
+            args.Cancel = true;
+
+            // Another dialog is already open (e.g. the save dialog itself): only one can be shown
+            if (DialogHelper.IsDialogOpen)
+            {
+                return;
+            }
+
+            if (await file.ConfirmDiscardChangesAsync())
+            {
+                Application.Current.Exit();
+            }
         }
 
         /// <summary>
