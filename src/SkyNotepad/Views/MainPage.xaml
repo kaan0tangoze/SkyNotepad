@@ -625,7 +625,7 @@
         <!--
             Open files, one tab each. Only the tab strip is shown: every tab uses the editor below,
             which shows the file of the selected tab. Like Windows 11 Notepad, the selected tab has
-            the editor color, so it joins the editor.
+            the editor color, so it joins the editor (TabViewItemHeaderBackgroundSelected in App.xaml).
         -->
         <TabView
             x:Name="DocumentTabView"
@@ -638,9 +638,6 @@
             TabCloseRequested="DocumentTabView_TabCloseRequested"
             TabItemsSource="{Binding Tabs.Tabs}"
             TabWidthMode="Equal">
-            <TabView.Resources>
-                <StaticResource x:Key="TabViewItemHeaderBackgroundSelected" ResourceKey="SkyEditorBackgroundBrush" />
-            </TabView.Resources>
             <TabView.TabItemTemplate>
                 <DataTemplate x:DataType="models:DocumentTab">
                     <TabViewItem AutomationProperties.Name="{x:Bind Header, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ToolTip, Mode=OneWay}">
