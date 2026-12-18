@@ -28,6 +28,29 @@
             <Setter Property="CornerRadius" Value="0" />
             <Setter Property="AcceptsReturn" Value="True" />
         </Style>
+
+        <!--  Formatted Markdown blocks of the View mode  -->
+        <Style x:Key="MarkdownViewerBlockStyle" TargetType="controls:MarkdownTextBlock">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header1FontSize" Value="32" />
+            <Setter Property="Header1FontWeight" Value="SemiBold" />
+            <Setter Property="Header1Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header2FontSize" Value="26" />
+            <Setter Property="Header2FontWeight" Value="SemiBold" />
+            <Setter Property="Header2Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header3FontSize" Value="21" />
+            <Setter Property="Header3FontWeight" Value="SemiBold" />
+            <Setter Property="Header3Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header4FontSize" Value="18" />
+            <Setter Property="Header4FontWeight" Value="SemiBold" />
+            <Setter Property="Header4Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <!--  A click edits the block, so text is selected in the block editor instead  -->
+            <Setter Property="IsTextSelectionEnabled" Value="False" />
+        </Style>
     </Page.Resources>
 
     <!--  Main Grid  -->
@@ -602,35 +625,44 @@
                 <!--  Formatted Markdown, replaces the text editor in View mode  -->
                 <ScrollViewer
                     x:Name="MarkdownViewer"
+                    Background="Transparent"
                     HorizontalScrollBarVisibility="Disabled"
                     HorizontalScrollMode="Disabled"
+                    Tapped="MarkdownViewer_Tapped"
                     VerticalScrollBarVisibility="Auto"
                     Visibility="Collapsed">
-                    <Grid Padding="12,8,24,24">
+                    <!--  Blocks have 8px padding of their own, so the text starts 12px from the edge  -->
+                    <Grid Padding="4,8,16,24">
                         <!--  Keeps lines readable on wide windows, left aligned like the editor  -->
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" MaxWidth="1000" />
                         </Grid.ColumnDefinitions>
-                        <controls:MarkdownTextBlock
-                            x:Name="MarkdownViewerTextBlock"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            FontSize="15"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Header1FontSize="32"
-                            Header1FontWeight="SemiBold"
-                            Header1Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Header2FontSize="26"
-                            Header2FontWeight="SemiBold"
-                            Header2Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Header3FontSize="21"
-                            Header3FontWeight="SemiBold"
-                            Header3Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Header4FontSize="18"
-                            Header4FontWeight="SemiBold"
-                            Header4Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            IsTextSelectionEnabled="True"
-                            LinkClicked="MarkdownViewer_LinkClicked" />
+                        <StackPanel>
+                            <!--  One formatted block per paragraph, heading, list...  Click a block to edit its source  -->
+                            <StackPanel x:Name="MarkdownBlocksPanel" Spacing="2" />
+
+                            <!--  Adds a new block at the end of the document  -->
+                            <ContentControl
+                                x:Name="MarkdownAddBlockArea"
+                                HorizontalContentAlignment="Stretch"
+                                AllowFocusOnInteraction="False"
+                                AutomationProperties.Name="Add text"
+                                IsTabStop="True"
+                                KeyDown="MarkdownAddBlockArea_KeyDown"
+                                Tapped="MarkdownAddBlockArea_Tapped"
+                                UseSystemFocusVisuals="True">
+                                <Border
+                                    MinHeight="48"
+                                    Padding="8,12,8,12"
+                                    Background="Transparent"
+                                    CornerRadius="4">
+                                    <TextBlock
+                                        FontSize="15"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Text="Click to add text" />
+                                </Border>
+                            </ContentControl>
+                        </StackPanel>
                     </Grid>
                 </ScrollViewer>
             </Grid>

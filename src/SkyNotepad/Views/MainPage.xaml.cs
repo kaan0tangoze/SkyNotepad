@@ -2,9 +2,12 @@
 using System;
 using System.ComponentModel;
 using CommunityToolkit.WinUI.UI.Controls;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using SkyNotepad.Helpers;
 using SkyNotepad.Models;
 using SkyNotepad.Services;
@@ -24,6 +27,24 @@ namespace SkyNotepad.Views
 
         // True while a Markdown file is shown formatted instead of as source
         private bool isMarkdownViewMode;
+
+        // Blocks shown in the View mode
+        private MarkdownBlocks viewBlocks = new MarkdownBlocks();
+
+        // Block being edited in the View mode (-1 when none, viewBlocks.Blocks.Count for a new block)
+        private int editingBlockIndex = -1;
+
+        // Text box of the block being edited
+        private TextBox blockEditor;
+
+        // Document text before the block edit started, restored with Escape
+        private string textBeforeBlockEdit;
+
+        // True while the document text is changed by a block editor
+        private bool isUpdatingDocumentText;
+
+        // True when a link was clicked, so the click does not also start editing the block
+        private bool isLinkClicked;
 
         /// <summary>
         /// Constructor for MainPage
@@ -62,10 +83,11 @@ namespace SkyNotepad.Views
                 MarkdownModeButton.Visibility = IsMarkdownFile ? Visibility.Visible : Visibility.Collapsed;
                 UpdateMarkdownMode();
             }
-            else if (e.PropertyName == nameof(DocumentModel.Text) && MarkdownViewer.Visibility == Visibility.Visible)
+            else if (e.PropertyName == nameof(DocumentModel.Text) && !isUpdatingDocumentText
+                && MarkdownViewer.Visibility == Visibility.Visible)
             {
                 // Another file was opened while the formatted view is shown
-                MarkdownViewerTextBlock.Text = document.Text ?? string.Empty;
+                RenderMarkdownView();
                 MarkdownViewer.ChangeView(null, 0, null, true);
             }
         }
@@ -97,7 +119,11 @@ namespace SkyNotepad.Views
 
             if (isView)
             {
-                MarkdownViewerTextBlock.Text = document.Text ?? string.Empty;
+                RenderMarkdownView();
+            }
+            else
+            {
+                ClearMarkdownView();
             }
             MarkdownViewer.Visibility = isView ? Visibility.Visible : Visibility.Collapsed;
             TextBox.Visibility = isView ? Visibility.Collapsed : Visibility.Visible;
@@ -106,7 +132,8 @@ namespace SkyNotepad.Views
             MainSplitView.IsPaneOpen = !isView && AppBarButtonMarkdownPreview.IsChecked == true;
             AppBarButtonMarkdownPreview.IsEnabled = !isView;
 
-            // These act on the text editor, so they must not change the hidden text.
+            // These act on the hidden text editor, so they must not change the text.
+            // Block editors of the View mode have their own undo, cut, copy and paste.
             // Disabling the menu items also turns off their keyboard shortcuts.
             Control[] editorControls =
             {
@@ -127,6 +154,8 @@ namespace SkyNotepad.Views
         /// <param name="e">Link Clicked</param>
         private async void MarkdownViewer_LinkClicked(object sender, LinkClickedEventArgs e)
         {
+            isLinkClicked = true;
+
             // The file may come from anywhere, so other schemes (file:, ms-settings: ...) are ignored
             if (Uri.TryCreate(e.Link, UriKind.Absolute, out Uri uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeMailto))
@@ -169,13 +198,351 @@ namespace SkyNotepad.Views
         private void UpdateMarkdownTheme()
         {
             MarkdownTextBlock.RequestedTheme = ActualTheme;
-            MarkdownViewerTextBlock.RequestedTheme = ActualTheme;
+            MarkdownBlocksPanel.RequestedTheme = ActualTheme;
 
-            if (MarkdownViewer.Visibility == Visibility.Visible)
+            // Colors are applied while rendering, so the blocks have to be created again.
+            // A block being edited is rendered again when the edit ends.
+            if (MarkdownViewer.Visibility == Visibility.Visible && blockEditor == null)
             {
-                // Colors are applied while rendering, so the text has to be set again
-                MarkdownViewerTextBlock.Text = string.Empty;
-                MarkdownViewerTextBlock.Text = document.Text ?? string.Empty;
+                RenderMarkdownView();
+            }
+        }
+
+        /// <summary>
+        /// Shows the document as formatted blocks. Each block can be clicked to edit its source.
+        /// </summary>
+        private void RenderMarkdownView()
+        {
+            ClearMarkdownView();
+
+            viewBlocks = MarkdownBlocks.Parse(document.Text);
+            for (int index = 0; index < viewBlocks.Blocks.Count; index++)
+            {
+                MarkdownBlocksPanel.Children.Add(CreateBlockView(index));
+            }
+            MarkdownAddBlockArea.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Removes the formatted blocks and any open block editor
+        /// </summary>
+        private void ClearMarkdownView()
+        {
+            if (blockEditor != null)
+            {
+                blockEditor.LostFocus -= BlockEditor_LostFocus;
+                blockEditor = null;
+            }
+            editingBlockIndex = -1;
+            MarkdownBlocksPanel.Children.Clear();
+        }
+
+        /// <summary>
+        /// Creates the formatted view of one block
+        /// </summary>
+        /// <param name="index">Index of the block</param>
+        /// <returns>Focusable container with the formatted block</returns>
+        private ContentControl CreateBlockView(int index)
+        {
+            MarkdownTextBlock markdown = new MarkdownTextBlock
+            {
+                Style = (Style)Resources["MarkdownViewerBlockStyle"],
+                RequestedTheme = ActualTheme,
+                Text = viewBlocks.GetRenderText(viewBlocks.Blocks[index])
+            };
+            markdown.LinkClicked += MarkdownViewer_LinkClicked;
+
+            Border border = new Border
+            {
+                Padding = new Thickness(8, 4, 8, 4),
+                CornerRadius = new CornerRadius(4),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Child = markdown
+            };
+
+            ContentControl container = new ContentControl
+            {
+                Content = border,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                IsTabStop = true,
+                UseSystemFocusVisuals = true,
+                // A click must not take the focus from an open block editor before the tap is handled
+                AllowFocusOnInteraction = false
+            };
+            AutomationProperties.SetName(container, "Edit block");
+
+            // Same color as SubtleFillColorSecondaryBrush, picked for the theme of the page
+            container.PointerEntered += (sender, args) => border.Background = new SolidColorBrush(
+                ActualTheme == ElementTheme.Dark
+                    ? Microsoft.UI.ColorHelper.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)
+                    : Microsoft.UI.ColorHelper.FromArgb(0x09, 0x00, 0x00, 0x00));
+            container.PointerExited += (sender, args) => border.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+            // handledEventsToo: the formatted text may mark the tap as handled
+            container.AddHandler(TappedEvent, new TappedEventHandler((sender, args) =>
+            {
+                args.Handled = true;
+                RequestBlockEdit(index);
+            }), true);
+            container.KeyDown += (sender, args) =>
+            {
+                if (args.Key == Windows.System.VirtualKey.Enter || args.Key == Windows.System.VirtualKey.F2)
+                {
+                    args.Handled = true;
+                    BeginBlockEdit(index);
+                }
+            };
+            return container;
+        }
+
+        /// <summary>
+        /// Starts editing a block after a click, unless the click opened a link
+        /// </summary>
+        /// <param name="index">Index of the clicked block</param>
+        private void RequestBlockEdit(int index)
+        {
+            isLinkClicked = false;
+
+            // The link click may come before or after the tap, so it is checked once both are handled
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!isLinkClicked)
+                {
+                    BeginBlockEdit(index);
+                }
+                isLinkClicked = false;
+            });
+        }
+
+        /// <summary>
+        /// Adds a new block at the end of the document
+        /// </summary>
+        /// <param name="sender">Content Control</param>
+        /// <param name="e">Tapped</param>
+        private void MarkdownAddBlockArea_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            e.Handled = true;
+            BeginBlockEdit(viewBlocks.Blocks.Count);
+        }
+
+        /// <summary>
+        /// Adds a new block at the end of the document with the keyboard
+        /// </summary>
+        /// <param name="sender">Content Control</param>
+        /// <param name="e">Key Down</param>
+        private void MarkdownAddBlockArea_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter || e.Key == Windows.System.VirtualKey.F2)
+            {
+                e.Handled = true;
+                BeginBlockEdit(viewBlocks.Blocks.Count);
+            }
+        }
+
+        /// <summary>
+        /// Finishes the block edit when the empty space of the View mode is clicked
+        /// </summary>
+        /// <param name="sender">Scroll Viewer</param>
+        /// <param name="e">Tapped</param>
+        private void MarkdownViewer_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            if (blockEditor == null)
+            {
+                return;
+            }
+
+            // Clicks inside the block editor keep it open
+            for (DependencyObject element = e.OriginalSource as DependencyObject; element != null; element = VisualTreeHelper.GetParent(element))
+            {
+                if (ReferenceEquals(element, blockEditor))
+                {
+                    return;
+                }
+            }
+            EndBlockEdit();
+        }
+
+        /// <summary>
+        /// Moves the keyboard focus to a formatted block after its edit ended with the keyboard
+        /// </summary>
+        /// <param name="index">Index of the block</param>
+        private void FocusBlock(int index)
+        {
+            int count = MarkdownBlocksPanel.Children.Count;
+            if (count == 0)
+            {
+                MarkdownAddBlockArea.Focus(FocusState.Keyboard);
+            }
+            else if (MarkdownBlocksPanel.Children[Math.Clamp(index, 0, count - 1)] is Control control)
+            {
+                control.Focus(FocusState.Keyboard);
+            }
+        }
+
+        /// <summary>
+        /// Replaces a formatted block with a text box that shows its Markdown source
+        /// </summary>
+        /// <param name="index">Index of the block, viewBlocks.Blocks.Count for a new block at the end</param>
+        private void BeginBlockEdit(int index)
+        {
+            if (MarkdownViewer.Visibility != Visibility.Visible || index == editingBlockIndex)
+            {
+                return;
+            }
+
+            if (blockEditor != null)
+            {
+                // Finishing the open edit can add or remove blocks, which moves the blocks below it
+                int editedIndex = editingBlockIndex;
+                int countBefore = viewBlocks.Blocks.Count;
+                EndBlockEdit();
+                if (index > editedIndex)
+                {
+                    index += viewBlocks.Blocks.Count - countBefore;
+                }
+                index = Math.Clamp(index, 0, viewBlocks.Blocks.Count);
+            }
+
+            bool isNewBlock = index >= viewBlocks.Blocks.Count;
+            editingBlockIndex = index;
+            textBeforeBlockEdit = document.Text ?? string.Empty;
+
+            blockEditor = new TextBox
+            {
+                Text = isNewBlock ? string.Empty : viewBlocks.Blocks[index].Source,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = TextBox.FontFamily,
+                FontSize = TextBox.FontSize,
+                IsSpellCheckEnabled = TextBox.IsSpellCheckEnabled,
+                PlaceholderText = "Write Markdown. Press Esc to cancel, Ctrl+Enter to finish.",
+                RequestedTheme = ActualTheme
+            };
+            AutomationProperties.SetName(blockEditor, "Markdown source");
+            blockEditor.TextChanged += BlockEditor_TextChanged;
+            blockEditor.PreviewKeyDown += BlockEditor_PreviewKeyDown;
+            blockEditor.LostFocus += BlockEditor_LostFocus;
+
+            TextBox editor = blockEditor;
+            blockEditor.Loaded += (sender, args) =>
+            {
+                editor.Focus(FocusState.Programmatic);
+                editor.Select(editor.Text.Length, 0);
+            };
+
+            if (isNewBlock)
+            {
+                MarkdownBlocksPanel.Children.Add(blockEditor);
+                MarkdownAddBlockArea.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                MarkdownBlocksPanel.Children[index] = blockEditor;
+            }
+        }
+
+        /// <summary>
+        /// Shows the edited block formatted again. Blank lines typed in it split it into more blocks.
+        /// </summary>
+        private void EndBlockEdit()
+        {
+            if (blockEditor == null)
+            {
+                return;
+            }
+
+            // Keeps the open file in sync if the editor lost its last change
+            ApplyBlockEditorText();
+
+            double offset = MarkdownViewer.VerticalOffset;
+            RenderMarkdownView();
+            MarkdownViewer.ChangeView(null, offset, null, true);
+        }
+
+        /// <summary>
+        /// Writes the text of the block editor into the document, so Save always has the latest text
+        /// </summary>
+        private void ApplyBlockEditorText()
+        {
+            int countBefore = viewBlocks.Blocks.Count;
+            viewBlocks.SetSource(editingBlockIndex, blockEditor.Text);
+            if (editingBlockIndex >= countBefore && viewBlocks.Blocks.Count > countBefore)
+            {
+                // The new block now exists, so later changes go to it
+                editingBlockIndex = viewBlocks.Blocks.Count - 1;
+            }
+
+            string text = viewBlocks.ToString();
+            if (text != (document.Text ?? string.Empty))
+            {
+                isUpdatingDocumentText = true;
+                document.Text = text;
+                isUpdatingDocumentText = false;
+            }
+        }
+
+        /// <summary>
+        /// Keeps the document in sync while a block is edited
+        /// </summary>
+        /// <param name="sender">Text Box</param>
+        /// <param name="e">Text Changed</param>
+        private void BlockEditor_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ReferenceEquals(sender, blockEditor))
+            {
+                ApplyBlockEditorText();
+            }
+        }
+
+        /// <summary>
+        /// Esc cancels the block edit, Ctrl+Enter finishes it
+        /// </summary>
+        /// <param name="sender">Text Box</param>
+        /// <param name="e">Key Down</param>
+        private void BlockEditor_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (!ReferenceEquals(sender, blockEditor))
+            {
+                return;
+            }
+
+            if (e.Key == Windows.System.VirtualKey.Escape)
+            {
+                e.Handled = true;
+                int index = editingBlockIndex;
+                double offset = MarkdownViewer.VerticalOffset;
+                blockEditor.LostFocus -= BlockEditor_LostFocus;
+                blockEditor = null;
+
+                isUpdatingDocumentText = true;
+                document.Text = textBeforeBlockEdit;
+                isUpdatingDocumentText = false;
+
+                RenderMarkdownView();
+                MarkdownViewer.ChangeView(null, offset, null, true);
+                FocusBlock(index);
+            }
+            else if (e.Key == Windows.System.VirtualKey.Enter
+                && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control)
+                    .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+            {
+                e.Handled = true;
+                int index = editingBlockIndex;
+                EndBlockEdit();
+                FocusBlock(index);
+            }
+        }
+
+        /// <summary>
+        /// Finishes the block edit when the user clicks somewhere else
+        /// </summary>
+        /// <param name="sender">Text Box</param>
+        /// <param name="e">Lost Focus</param>
+        private void BlockEditor_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (ReferenceEquals(sender, blockEditor))
+            {
+                EndBlockEdit();
             }
         }
 
