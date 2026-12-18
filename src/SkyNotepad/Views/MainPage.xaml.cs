@@ -555,6 +555,7 @@ namespace SkyNotepad.Views
                 RequestedTheme = ActualTheme,
                 Text = viewBlocks.GetRenderText(viewBlocks.Blocks[index])
             };
+            MarkdownSettings.ApplyFonts(markdown);
             markdown.LinkClicked += MarkdownViewer_LinkClicked;
 
             Border border = new Border
