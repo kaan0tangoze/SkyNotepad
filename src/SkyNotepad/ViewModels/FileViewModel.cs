@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Microsoft.UI.Xaml;
@@ -23,29 +24,37 @@ namespace SkyNotepad.ViewModels
         // Document Model
         public DocumentModel Document { get; set; }
 
+        // Open tabs
+        public TabsViewModel Tabs { get; }
+
         // Menu Items Commands
         public ICommand NewCommand { get; }
         public ICommand SaveCommand { get; }
         public ICommand SaveAsCommand { get; }
         public ICommand OpenCommand { get; }
+        public ICommand CloseTabCommand { get; }
         public ICommand ExitRequestCommand { get; }
         public ICommand ExitCommand { get; }
 
         /// <summary>
         /// Loads Commands
         /// </summary>
-        /// <param name="_document"></param>
-        public FileViewModel(DocumentModel _document)
+        /// <param name="_document">Document shown in the editor</param>
+        /// <param name="_tabs">Open tabs</param>
+        public FileViewModel(DocumentModel _document, TabsViewModel _tabs)
         {
             Document = _document;
+            Tabs = _tabs;
             NewCommand = new RelayCommand(NewFile);
             SaveCommand = new RelayCommand(async () => await SaveAsync());
             SaveAsCommand = new RelayCommand(async () => await SaveAsAsync());
             OpenCommand = new RelayCommand(OpenFile);
+            CloseTabCommand = new RelayCommand(async () => await CloseTabAsync(Tabs.SelectedTab));
             ExitRequestCommand = new RelayCommand(ExitRequest);
             ExitCommand = new RelayCommand(Exit); 
             
             CreateNewFile();
+            Tabs.SelectedTab?.Update(Document.FileName, Document.FilePath, Document.IsDirty);
         }
 
         /// <summary>
@@ -63,23 +72,63 @@ namespace SkyNotepad.ViewModels
         }
 
         /// <summary>
-        /// Creates new file
+        /// Creates new file in a new tab, the open files stay open
         /// </summary>
-        private async void NewFile()
+        private void NewFile()
         {
-            if (!await ConfirmDiscardChangesAsync())
+            Tabs.AddNewTab();
+        }
+
+        /// <summary>
+        /// Closes a tab, after asking to save its unsaved changes
+        /// </summary>
+        /// <param name="tab">Tab to close</param>
+        /// <returns>True when the tab was closed</returns>
+        public async Task<bool> CloseTabAsync(DocumentTab tab)
+        {
+            if (tab == null || DialogHelper.IsDialogOpen)
             {
-                return;
+                return false;
             }
 
-            Document.FileName = "Untitled";
-            Document.FilePath = string.Empty;
-            Document.FileType = string.Empty;
-            Document.Text = string.Empty;
-            Document.IsSaved = false;
-            Document.DateCreated = string.Empty;
-            Document.MarkAsSaved();
+            if (Tabs.IsTabDirty(tab))
+            {
+                // The dialog names the file, so its tab is shown while the question is asked
+                Tabs.SelectedTab = tab;
+                if (!await ConfirmDiscardChangesAsync())
+                {
+                    return false;
+                }
+            }
+
+            Tabs.RemoveTab(tab);
+            return true;
         }
+
+        /// <summary>
+        /// Asks to save every tab with unsaved changes, one by one, before the window closes
+        /// </summary>
+        /// <returns>True when the window can close, false when the user pressed Cancel or a save failed</returns>
+        public async Task<bool> ConfirmCloseAllTabsAsync()
+        {
+            foreach (DocumentTab tab in Tabs.Tabs.ToList())
+            {
+                if (Tabs.IsTabDirty(tab))
+                {
+                    Tabs.SelectedTab = tab;
+                    if (!await ConfirmDiscardChangesAsync())
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// True when any open tab has unsaved changes
+        /// </summary>
+        public bool HasUnsavedTabs => Tabs.Tabs.Any(tab => Tabs.IsTabDirty(tab));
 
         /// <summary>
         /// Asks to save the unsaved changes before they are replaced or closed
@@ -191,11 +240,6 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private async void OpenFile()
         {
-            if (!await ConfirmDiscardChangesAsync())
-            {
-                return;
-            }
-
             try
             {
                 FileOpenPicker openPicker = new FileOpenPicker()
@@ -212,10 +256,11 @@ namespace SkyNotepad.ViewModels
                 // WinUI 3 desktop: pickers must be associated with the window handle
                 WinRT.Interop.InitializeWithWindow.Initialize(openPicker, WindowHelper.WindowHandle);
 
-                StorageFile storageFile = await openPicker.PickSingleFileAsync();
-                if (storageFile != null)
+                // Every picked file opens in its own tab
+                var storageFiles = await openPicker.PickMultipleFilesAsync();
+                foreach (StorageFile storageFile in storageFiles)
                 {
-                    await LoadFileAsync(storageFile);
+                    await OpenFileInTabAsync(storageFile);
                 }
             }
             catch
@@ -225,45 +270,60 @@ namespace SkyNotepad.ViewModels
         }
 
         /// <summary>
-        /// Opens a file that was dragged and dropped onto the window
+        /// Opens files that were dragged and dropped onto the window, each in its own tab
         /// </summary>
-        /// <param name="storageFile">Dropped file</param>
-        public async Task OpenDroppedFileAsync(StorageFile storageFile)
+        /// <param name="storageFiles">Dropped files</param>
+        public async Task OpenDroppedFilesAsync(IReadOnlyList<StorageFile> storageFiles)
         {
             // The picker only offers these types, so a drop follows the same rule
-            if (!FileExtensionProvider.SupportedFileExtensions.Contains(storageFile.FileType.ToLowerInvariant()))
+            List<StorageFile> supportedFiles = storageFiles
+                .Where(file => FileExtensionProvider.SupportedFileExtensions.Contains(file.FileType.ToLowerInvariant()))
+                .ToList();
+            List<string> failedFiles = new List<string>();
+
+            foreach (StorageFile storageFile in supportedFiles)
+            {
+                try
+                {
+                    await OpenFileInTabAsync(storageFile);
+                }
+                catch
+                {
+                    failedFiles.Add(storageFile.Name);
+                }
+            }
+
+            if (supportedFiles.Count < storageFiles.Count)
             {
                 await ShowMessageDialogAsync("Only " + string.Join(" and ", FileExtensionProvider.SupportedFileExtensions) + " files can be opened.");
-                return;
             }
-
-            if (!await ConfirmDiscardChangesAsync())
+            else if (failedFiles.Count > 0)
             {
-                return;
-            }
-
-            try
-            {
-                await LoadFileAsync(storageFile);
-            }
-            catch
-            {
-                await ShowMessageDialogAsync("File Couldn't Opened! Try Again.");
+                await ShowMessageDialogAsync("File Couldn't Opened! Try Again.\n" + string.Join("\n", failedFiles));
             }
         }
 
         /// <summary>
-        /// Reads a file into the document
+        /// Opens a file in a new tab. A file that is already open is only selected.
         /// </summary>
         /// <param name="storageFile">File to open</param>
-        private async Task LoadFileAsync(StorageFile storageFile)
+        private async Task OpenFileInTabAsync(StorageFile storageFile)
         {
-            // Read access is enough here, and it also works for read-only files
+            if (Tabs.SelectTabWithFile(storageFile.Path))
+            {
+                return;
+            }
+
+            // Read before the tab is made, so a file that can not be read leaves no empty tab
+            string text;
             var stream = await storageFile.OpenAsync(FileAccessMode.Read);
             using (StreamReader sReader = new StreamReader(stream.AsStream()))
             {
-                Document.Text = sReader.ReadToEnd();
+                text = sReader.ReadToEnd();
             }
+
+            Tabs.PrepareTabForFile();
+            Document.Text = text;
 
             // Without a token "Save" has no file to write to (it used to throw for opened files)
             Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
@@ -315,10 +375,10 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private async void ExitRequest()
         {
-            if (Document.IsDirty)
+            if (HasUnsavedTabs)
             {
-                // The save dialog already asks, so a second "Exit?" dialog is not needed
-                if (await ConfirmDiscardChangesAsync())
+                // The save dialogs already ask, so a second "Exit?" dialog is not needed
+                if (await ConfirmCloseAllTabsAsync())
                 {
                     Exit();
                 }

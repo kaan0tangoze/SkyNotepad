@@ -7,6 +7,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:SkyNotepad.Models"
     xmlns:viewmodel="using:SkyNotepad.ViewModels"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     Loaded="MainPage_Loaded"
@@ -59,10 +60,27 @@
         x:Name="RootGrid"
         AllowDrop="True"
         Background="{ThemeResource SkyEditorBackgroundBrush}">
+        <!--  Tab shortcuts, they work wherever the focus is  -->
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator
+                Key="Tab"
+                Invoked="NextTabAccelerator_Invoked"
+                Modifiers="Control" />
+            <KeyboardAccelerator
+                Key="Tab"
+                Invoked="PreviousTabAccelerator_Invoked"
+                Modifiers="Control, Shift" />
+            <KeyboardAccelerator
+                Key="F4"
+                Invoked="CloseTabAccelerator_Invoked"
+                Modifiers="Control" />
+        </Grid.KeyboardAccelerators>
+
         <!--  Grid Row Definitions  -->
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="48" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -109,7 +127,7 @@
                         x:Uid="MenuItemNew"
                         Command="{Binding NewCommand}"
                         Icon="Page2"
-                        Text="New">
+                        Text="New Tab">
                         <MenuFlyoutItem.KeyboardAccelerators>
                             <KeyboardAccelerator
                                 Key="N"
@@ -166,6 +184,22 @@
                     </MenuFlyoutItem>
 
                     <MenuFlyoutSeparator />
+
+                    <!--  Close Tab  -->
+                    <MenuFlyoutItem
+                        x:Name="MenuItemCloseTab"
+                        Command="{Binding CloseTabCommand}"
+                        Text="Close Tab">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator
+                                Key="W"
+                                IsEnabled="True"
+                                Modifiers="Control" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE711;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
 
                     <!--  Exit  -->
                     <MenuFlyoutItem
@@ -588,10 +622,52 @@
             </AppBarButton>
         </Grid>
 
+        <!--
+            Open files, one tab each. Only the tab strip is shown: every tab uses the editor below,
+            which shows the file of the selected tab. Like Windows 11 Notepad, the selected tab has
+            the editor color, so it joins the editor.
+        -->
+        <TabView
+            x:Name="DocumentTabView"
+            Grid.Row="2"
+            Padding="4,0,0,0"
+            AddTabButtonClick="DocumentTabView_AddTabButtonClick"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            IsAddTabButtonVisible="True"
+            SelectedItem="{Binding Tabs.SelectedTab, Mode=TwoWay}"
+            TabCloseRequested="DocumentTabView_TabCloseRequested"
+            TabItemsSource="{Binding Tabs.Tabs}"
+            TabWidthMode="Equal">
+            <TabView.Resources>
+                <StaticResource x:Key="TabViewItemHeaderBackgroundSelected" ResourceKey="SkyEditorBackgroundBrush" />
+            </TabView.Resources>
+            <TabView.TabItemTemplate>
+                <DataTemplate x:DataType="models:DocumentTab">
+                    <TabViewItem AutomationProperties.Name="{x:Bind Header, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ToolTip, Mode=OneWay}">
+                        <TabViewItem.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind Header, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <!--  Unsaved changes  -->
+                                <Ellipse
+                                    Width="6"
+                                    Height="6"
+                                    VerticalAlignment="Center"
+                                    Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Visibility="{x:Bind IsDirty, Mode=OneWay}" />
+                            </StackPanel>
+                        </TabViewItem.Header>
+                    </TabViewItem>
+                </DataTemplate>
+            </TabView.TabItemTemplate>
+        </TabView>
+
         <!--  Split View for Markdown preview and text area  -->
         <SplitView
             x:Name="MainSplitView"
-            Grid.Row="2"
+            Grid.Row="3"
             DisplayMode="Inline"
             IsPaneOpen="False"
             OpenPaneLength="450"
