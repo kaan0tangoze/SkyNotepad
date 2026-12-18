@@ -31,7 +31,11 @@
     </Page.Resources>
 
     <!--  Main Grid  -->
-    <Grid Background="{ThemeResource SkyEditorBackgroundBrush}">
+    <!--  AllowDrop: files dragged onto the window are opened (handlers in MainPage.xaml.cs)  -->
+    <Grid
+        x:Name="RootGrid"
+        AllowDrop="True"
+        Background="{ThemeResource SkyEditorBackgroundBrush}">
         <!--  Grid Row Definitions  -->
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
