@@ -68,6 +68,8 @@ namespace SkyNotepad.Views
 
             // Asks to save unsaved changes when the window is closed (X button, Alt+F4, taskbar)
             WindowHelper.AppWindow.Closing += AppWindow_Closing;
+
+            FindReplaceBar.Target = TextBox;
         }
 
         /// <summary>
@@ -229,7 +231,8 @@ namespace SkyNotepad.Views
             {
                 AppBarButtonUndo, AppBarButtonRedo, AppBarButtonCut, AppBarButtonCopy, AppBarButtonPaste,
                 MenuItemUndo, MenuItemRedo, MenuItemCut, MenuItemCopy, MenuItemPaste,
-                MenuSubItemSearch, MenuItemSelectAll, MenuItemTimeDate
+                MenuSubItemSearch, MenuItemSelectAll, MenuItemTimeDate,
+                MenuItemFind, MenuItemFindNext, MenuItemFindPrevious, MenuItemReplace
             };
             foreach (Control control in editorControls)
             {
@@ -722,6 +725,46 @@ namespace SkyNotepad.Views
             {
                 TextBox.SelectAll();
             }
+        }
+
+        /// <summary>
+        /// Opens the Find bar
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemFind_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.Open(false);
+        }
+
+        /// <summary>
+        /// Selects the next match of the Find bar
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemFindNext_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.FindNext();
+        }
+
+        /// <summary>
+        /// Selects the previous match of the Find bar
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemFindPrevious_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.FindPrevious();
+        }
+
+        /// <summary>
+        /// Opens the Find bar with the Replace row
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemReplace_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.Open(true);
         }
 
         /// <summary>
