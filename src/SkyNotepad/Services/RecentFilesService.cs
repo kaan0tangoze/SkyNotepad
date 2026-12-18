@@ -99,7 +99,15 @@ namespace SkyNotepad.Services
         {
             try
             {
-                return await StorageApplicationPermissions.MostRecentlyUsedList.GetFileAsync(recentFile.Token);
+                StorageFile storageFile = await StorageApplicationPermissions.MostRecentlyUsedList.GetFileAsync(recentFile.Token);
+
+                // Windows follows a renamed file, so the entry with the old name is dropped;
+                // opening the file adds it again with its new name
+                if (!string.Equals(storageFile.Path, recentFile.Path, StringComparison.OrdinalIgnoreCase))
+                {
+                    Remove(recentFile);
+                }
+                return storageFile;
             }
             catch
             {
