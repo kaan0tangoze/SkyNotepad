@@ -181,30 +181,43 @@ namespace SkyNotepad.Views
         }
 
         /// <summary>
-        /// Ctrl+Tab shows the next tab
+        /// Tab shortcuts. Handled before the focused control gets the key: the multi-line TextBox
+        /// would type a Tab for Ctrl+Tab, and Ctrl+N of the closed File menu did not reach the menu item.
+        /// Ctrl+N new tab, Ctrl+W and Ctrl+F4 close tab, Ctrl+Tab next tab, Ctrl+Shift+Tab previous tab.
         /// </summary>
-        private void NextTabAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        /// <param name="sender">Root Grid</param>
+        /// <param name="e">Preview Key Down</param>
+        private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            args.Handled = true;
-            ((MainViewModel)DataContext).Tabs.SelectNextTab(1);
+            if (!IsKeyDown(Windows.System.VirtualKey.Control) || IsKeyDown(Windows.System.VirtualKey.Menu))
+            {
+                return;
+            }
+            bool isShiftDown = IsKeyDown(Windows.System.VirtualKey.Shift);
+            MainViewModel viewModel = (MainViewModel)DataContext;
+
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Tab:
+                    e.Handled = true;
+                    viewModel.Tabs.SelectNextTab(isShiftDown ? -1 : 1);
+                    break;
+                case Windows.System.VirtualKey.N when !isShiftDown:
+                    e.Handled = true;
+                    viewModel.File.NewCommand.Execute(null);
+                    break;
+                case Windows.System.VirtualKey.W when !isShiftDown:
+                case Windows.System.VirtualKey.F4 when !isShiftDown:
+                    e.Handled = true;
+                    viewModel.File.CloseTabCommand.Execute(null);
+                    break;
+            }
         }
 
-        /// <summary>
-        /// Ctrl+Shift+Tab shows the previous tab
-        /// </summary>
-        private void PreviousTabAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        private static bool IsKeyDown(Windows.System.VirtualKey key)
         {
-            args.Handled = true;
-            ((MainViewModel)DataContext).Tabs.SelectNextTab(-1);
-        }
-
-        /// <summary>
-        /// Ctrl+F4 closes the selected tab, as Ctrl+W does
-        /// </summary>
-        private void CloseTabAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-        {
-            args.Handled = true;
-            ((MainViewModel)DataContext).File.CloseTabCommand.Execute(null);
+            return Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         }
 
         /// <summary>

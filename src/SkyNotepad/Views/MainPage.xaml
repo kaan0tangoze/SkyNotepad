@@ -59,23 +59,8 @@
     <Grid
         x:Name="RootGrid"
         AllowDrop="True"
+        PreviewKeyDown="RootGrid_PreviewKeyDown"
         Background="{ThemeResource SkyEditorBackgroundBrush}">
-        <!--  Tab shortcuts, they work wherever the focus is  -->
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator
-                Key="Tab"
-                Invoked="NextTabAccelerator_Invoked"
-                Modifiers="Control" />
-            <KeyboardAccelerator
-                Key="Tab"
-                Invoked="PreviousTabAccelerator_Invoked"
-                Modifiers="Control, Shift" />
-            <KeyboardAccelerator
-                Key="F4"
-                Invoked="CloseTabAccelerator_Invoked"
-                Modifiers="Control" />
-        </Grid.KeyboardAccelerators>
-
         <!--  Grid Row Definitions  -->
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
