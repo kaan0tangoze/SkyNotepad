@@ -123,6 +123,13 @@
                         Text="Open...">
                     </MenuFlyoutItem>
 
+                    <!--  Open Recent (items are added in code, see BuildRecentFilesMenu)  -->
+                    <MenuFlyoutSubItem x:Name="MenuSubItemRecent" Text="Open recent">
+                        <MenuFlyoutSubItem.Icon>
+                            <FontIcon Glyph="&#xE81C;" />
+                        </MenuFlyoutSubItem.Icon>
+                    </MenuFlyoutSubItem>
+
                     <!--  Save  -->
                     <MenuFlyoutItem
                         x:Name="MenuItemSave"
