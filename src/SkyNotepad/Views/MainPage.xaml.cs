@@ -1,5 +1,6 @@
 // Imported Librarys
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.WinUI.UI.Controls;
@@ -58,6 +59,14 @@ namespace SkyNotepad.Views
 
         // Document text before the block edit started, restored with Escape
         private string textBeforeBlockEdit;
+
+        // Document texts before and after finished block edits, for Ctrl+Z and Ctrl+Y.
+        // The source TextBox does not record text set from code, so these edits need their own history.
+        private readonly List<string> blockUndoTexts = new List<string>();
+        private readonly List<string> blockRedoTexts = new List<string>();
+
+        // True while the document text is set from the block edit history
+        private bool isRestoringBlockHistory;
 
         // True while the document text is changed by a block editor
         private bool isUpdatingDocumentText;
@@ -331,6 +340,9 @@ namespace SkyNotepad.Views
         /// <param name="tab">Selected tab</param>
         private void Tabs_TabActivated(object sender, DocumentTab tab)
         {
+            // The block edit history belongs to the file that was shown
+            blockUndoTexts.Clear();
+            blockRedoTexts.Clear();
             UpdateMarkdownMode();
             if (MarkdownViewer.Visibility == Visibility.Visible)
             {
@@ -400,6 +412,14 @@ namespace SkyNotepad.Views
 
             switch (e.Key)
             {
+                // Undo and redo of finished block edits. Typing in the source is undone by the TextBox itself.
+                case Windows.System.VirtualKey.Z:
+                case Windows.System.VirtualKey.Y:
+                    if (IsBlockHistoryKeyTarget() && UndoBlockEdit(e.Key == Windows.System.VirtualKey.Z && !isShiftDown))
+                    {
+                        e.Handled = true;
+                    }
+                    break;
                 case Windows.System.VirtualKey.Tab:
                     e.Handled = true;
                     viewModel.Tabs.SelectNextTab(isShiftDown ? -1 : 1);
@@ -410,6 +430,53 @@ namespace SkyNotepad.Views
                     viewModel.File.CloseTabCommand.Execute(null);
                     break;
             }
+        }
+
+        /// <summary>
+        /// True when Ctrl+Z / Ctrl+Y may use the block edit history: no block editor is open and the focus
+        /// is not in another text field (they have their own undo)
+        /// </summary>
+        private bool IsBlockHistoryKeyTarget()
+        {
+            object focused = FocusManager.GetFocusedElement(XamlRoot);
+            return blockEditor == null && (!(focused is TextBox) || ReferenceEquals(focused, TextBox));
+        }
+
+        /// <summary>
+        /// Undoes or redoes a finished block edit of the Split or Preview mode
+        /// </summary>
+        /// <param name="isUndo">True for undo, false for redo</param>
+        /// <returns>True when a block edit was undone or redone</returns>
+        private bool UndoBlockEdit(bool isUndo)
+        {
+            List<string> from = isUndo ? blockUndoTexts : blockRedoTexts;
+            List<string> to = isUndo ? blockRedoTexts : blockUndoTexts;
+
+            // Typing in the source after the block edit is undone first, by the TextBox
+            if (blockEditor != null || from.Count == 0 || (isUndo ? TextBox.CanUndo : TextBox.CanRedo))
+            {
+                return false;
+            }
+
+            string text = from[from.Count - 1];
+            from.RemoveAt(from.Count - 1);
+            to.Add(document.Text ?? string.Empty);
+
+            // The preview is rendered here, so it keeps its scroll position
+            isRestoringBlockHistory = true;
+            isUpdatingDocumentText = true;
+            document.Text = text;
+            isUpdatingDocumentText = false;
+            isRestoringBlockHistory = false;
+            TextBox.ClearUndoRedoHistory();
+
+            if (MarkdownViewer.Visibility == Visibility.Visible)
+            {
+                double offset = MarkdownViewer.VerticalOffset;
+                RenderMarkdownView();
+                MarkdownViewer.ChangeView(null, offset, null, true);
+            }
+            return true;
         }
 
         private static bool IsKeyDown(Windows.System.VirtualKey key)
@@ -492,6 +559,12 @@ namespace SkyNotepad.Views
                 || e.PropertyName == nameof(DocumentModel.IsDirty))
             {
                 ScheduleSessionSave();
+            }
+
+            if (e.PropertyName == nameof(DocumentModel.Text) && !isUpdatingDocumentText && !isRestoringBlockHistory)
+            {
+                // A new change in the source: redoing an undone block edit would drop it
+                blockRedoTexts.Clear();
             }
 
             if (e.PropertyName == nameof(DocumentModel.FileType))
@@ -1056,6 +1129,16 @@ namespace SkyNotepad.Views
             // Keeps the open file in sync if the editor lost its last change
             ApplyBlockEditorText();
 
+            // The finished edit can be undone with Ctrl+Z
+            if (textBeforeBlockEdit != null && textBeforeBlockEdit != (document.Text ?? string.Empty))
+            {
+                blockUndoTexts.Add(textBeforeBlockEdit);
+                blockRedoTexts.Clear();
+                // Older source edits would undo into a text that no longer matches
+                TextBox.ClearUndoRedoHistory();
+            }
+            textBeforeBlockEdit = null;
+
             double offset = MarkdownViewer.VerticalOffset;
             RenderMarkdownView();
             MarkdownViewer.ChangeView(null, offset, null, true);
@@ -1165,6 +1248,10 @@ namespace SkyNotepad.Views
         /// <param name="e">Click</param>
         private void MenuItemUndo_Click(object sender, RoutedEventArgs e)
         {
+            if (UndoBlockEdit(true))
+            {
+                return;
+            }
             if(TextBox.CanUndo == true)
             {
                 TextBox.Undo();
@@ -1178,6 +1265,10 @@ namespace SkyNotepad.Views
         /// <param name="e">Click</param>
         private void MenuItemRedo_Click(object sender, RoutedEventArgs e)
         {
+            if (UndoBlockEdit(false))
+            {
+                return;
+            }
             if (TextBox.CanRedo == true)
             {
                 TextBox.Redo();
