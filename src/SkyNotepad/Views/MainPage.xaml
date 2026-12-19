@@ -8,6 +8,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     xmlns:viewmodel="using:SkyNotepad.ViewModels"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     Loaded="MainPage_Loaded"
@@ -49,6 +50,12 @@
             <Setter Property="Header4FontSize" Value="18" />
             <Setter Property="Header4FontWeight" Value="SemiBold" />
             <Setter Property="Header4Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header5FontSize" Value="16" />
+            <Setter Property="Header5FontWeight" Value="SemiBold" />
+            <Setter Property="Header5Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header6FontSize" Value="15" />
+            <Setter Property="Header6FontWeight" Value="SemiBold" />
+            <Setter Property="Header6Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             <!--  A click edits the block, so text is selected in the block editor instead  -->
             <Setter Property="IsTextSelectionEnabled" Value="False" />
         </Style>
@@ -108,30 +115,20 @@
                     <MenuFlyoutItem
                         x:Name="MenuItemNew"
                         x:Uid="MenuItemNew"
+                        KeyboardAcceleratorTextOverride="Ctrl+N"
                         Command="{Binding NewCommand}"
                         Icon="Page2"
                         Text="New">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="N"
-                                IsEnabled="True"
-                                Modifiers="Control" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
 
                     <!--  Open  -->
                     <MenuFlyoutItem
                         x:Name="MenuItemOpen"
                         x:Uid="MenuItemOpen"
+                        KeyboardAcceleratorTextOverride="Ctrl+O"
                         Command="{Binding OpenCommand}"
                         Icon="OpenFile"
                         Text="Open...">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="O"
-                                IsEnabled="True"
-                                Modifiers="Control" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
 
                     <!--  Open Recent (items are added in code, see BuildRecentFilesMenu)  -->
@@ -145,29 +142,19 @@
                     <MenuFlyoutItem
                         x:Name="MenuItemSave"
                         x:Uid="MenuItemSave"
+                        KeyboardAcceleratorTextOverride="Ctrl+S"
                         Command="{Binding SaveCommand}"
                         Icon="Save"
                         Text="Save">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="S"
-                                IsEnabled="True"
-                                Modifiers="Control" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
 
                     <!--  Save As  -->
                     <MenuFlyoutItem
                         x:Name="MenuItemSaveAs"
                         x:Uid="MenuItemSaveAs"
+                        KeyboardAcceleratorTextOverride="Ctrl+Alt+S"
                         Command="{Binding SaveAsCommand}"
                         Text="Save As Copy">
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator
-                                Key="S"
-                                IsEnabled="True"
-                                Modifiers="Control, Menu" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE792;" />
                         </MenuFlyoutItem.Icon>
@@ -476,7 +463,7 @@
                 <ColumnDefinition Width="48" />
                 <ColumnDefinition Width="48" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="96" />
+                <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
 
             <!--  New  -->
@@ -584,35 +571,48 @@
                 Click="AppBarButtonShare_Click"
                 Icon="Share" />
 
-            <!--  View / Editor button, only shown for Markdown files. Names the mode it switches to  -->
-            <Button
-                x:Name="MarkdownModeButton"
+            <!--  Source / Split / Preview, only shown for Markdown files  -->
+            <toolkit:Segmented
+                x:Name="MarkdownModeSelector"
                 Grid.Column="10"
                 Margin="8,0,0,0"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
-                Click="MarkdownModeButton_Click"
+                AutomationProperties.Name="Markdown view"
+                SelectionChanged="MarkdownModeSelector_SelectionChanged"
+                SelectionMode="Single"
                 Visibility="Collapsed">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon
-                        x:Name="MarkdownModeIcon"
-                        FontSize="16"
-                        Glyph="&#xE890;" />
-                    <TextBlock x:Name="MarkdownModeText" Text="View" />
-                </StackPanel>
-            </Button>
-
-            <!--  Markdown Preview  -->
-            <AppBarToggleButton
-                x:Name="AppBarButtonMarkdownPreview"
-                x:Uid="AppBarButtonMarkdownPreview"
-                Grid.Column="11"
-                Width="48"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Stretch"
-                Click="AppBarButtonMarkdownPreview_Click"
-                Icon="ClosePane"
-                IsChecked="False" />
+                <toolkit:SegmentedItem
+                    x:Name="MarkdownSourceItem"
+                    AutomationProperties.Name="Source"
+                    Content="Source"
+                    Tag="Source"
+                    ToolTipService.ToolTip="Markdown source only">
+                    <toolkit:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE943;" />
+                    </toolkit:SegmentedItem.Icon>
+                </toolkit:SegmentedItem>
+                <toolkit:SegmentedItem
+                    x:Name="MarkdownSplitItem"
+                    AutomationProperties.Name="Split"
+                    Content="Split"
+                    Tag="Split"
+                    ToolTipService.ToolTip="Source and preview side by side">
+                    <toolkit:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE89A;" />
+                    </toolkit:SegmentedItem.Icon>
+                </toolkit:SegmentedItem>
+                <toolkit:SegmentedItem
+                    x:Name="MarkdownPreviewItem"
+                    AutomationProperties.Name="Preview"
+                    Content="Preview"
+                    Tag="Preview"
+                    ToolTipService.ToolTip="Formatted Markdown only. Click a block to edit it">
+                    <toolkit:SegmentedItem.Icon>
+                        <FontIcon Glyph="&#xE890;" />
+                    </toolkit:SegmentedItem.Icon>
+                </toolkit:SegmentedItem>
+            </toolkit:Segmented>
 
             <!--  Settings  -->
             <AppBarButton
@@ -641,91 +641,83 @@
             </AppBarButton>
         </Grid>
 
-        <!--  Split View for Markdown preview and text area  -->
-        <SplitView
-            x:Name="MainSplitView"
-            Grid.Row="2"
-            DisplayMode="Inline"
-            IsPaneOpen="False"
-            OpenPaneLength="450"
-            PanePlacement="Right">
+        <!--  Text editor and Markdown preview. Columns are arranged in code for the Source, Split and Preview modes  -->
+        <Grid x:Name="EditorGrid" Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="EditorColumnFirst" Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="EditorColumnSecond" Width="0" />
+            </Grid.ColumnDefinitions>
 
-            <!--  Markdown Preview  -->
-            <SplitView.Pane>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <Grid x:Name="GridMarkdownPreview">
-                        <controls:MarkdownTextBlock
-                            x:Name="MarkdownTextBlock"
-                            BorderThickness="0"
-                            CornerRadius="0"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                            Header1Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                            Text="{Binding ElementName=TextBox, Path=Text}" />
-                    </Grid>
-                </ScrollViewer>
-            </SplitView.Pane>
+            <!--  Drag to resize the two sides of the Split mode  -->
+            <toolkit:GridSplitter
+                x:Name="MarkdownSplitter"
+                Grid.Column="1"
+                Width="12"
+                AutomationProperties.Name="Resize preview"
+                ResizeBehavior="PreviousAndNext"
+                ResizeDirection="Columns"
+                Visibility="Collapsed" />
 
             <!--  Text Editor  -->
-            <Grid x:Name="GridTextBox">
-                <TextBox
-                    x:Name="TextBox"
-                    x:Uid="TextBox"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    DataContext="{Binding Format}"
-                    IsSpellCheckEnabled="False"
-                    SelectedText="{Binding Document.SelectedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    Style="{StaticResource TextBoxStyle}"
-                    Text="{Binding Document.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    TextWrapping="{Binding Format.Wrap}" />
+            <TextBox
+                x:Name="TextBox"
+                x:Uid="TextBox"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                DataContext="{Binding Format}"
+                IsSpellCheckEnabled="False"
+                SelectedText="{Binding Document.SelectedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Style="{StaticResource TextBoxStyle}"
+                Text="{Binding Document.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextWrapping="{Binding Format.Wrap}" />
 
-                <!--  Find / Replace bar (Ctrl+F, Ctrl+H), floats over the editor  -->
-                <skycontrols:FindReplaceBar x:Name="FindReplaceBar" />
+            <!--  Find / Replace bar (Ctrl+F, Ctrl+H), floats over the editor in the editor's column  -->
+            <skycontrols:FindReplaceBar x:Name="FindReplaceBar" Canvas.ZIndex="1" />
 
-                <!--  Formatted Markdown, replaces the text editor in View mode  -->
-                <ScrollViewer
-                    x:Name="MarkdownViewer"
-                    Background="Transparent"
-                    HorizontalScrollBarVisibility="Disabled"
-                    HorizontalScrollMode="Disabled"
-                    Tapped="MarkdownViewer_Tapped"
-                    VerticalScrollBarVisibility="Auto"
-                    Visibility="Collapsed">
-                    <!--  Blocks have 8px padding of their own, so the text starts 12px from the edge  -->
-                    <Grid Padding="4,8,16,24">
-                        <!--  Keeps lines readable on wide windows, left aligned like the editor  -->
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MaxWidth="1000" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <!--  One formatted block per paragraph, heading, list...  Click a block to edit its source  -->
-                            <StackPanel x:Name="MarkdownBlocksPanel" Spacing="2" />
+            <!--  Formatted Markdown of the Preview and Split modes  -->
+            <ScrollViewer
+                x:Name="MarkdownViewer"
+                Background="Transparent"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled"
+                Tapped="MarkdownViewer_Tapped"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="Collapsed">
+                <!--  Blocks have 8px padding of their own, so the text starts 12px from the edge  -->
+                <Grid Padding="4,8,16,24">
+                    <!--  Keeps lines readable on wide windows, left aligned like the editor  -->
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="1000" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <!--  One formatted block per paragraph, heading, list...  Click a block to edit its source  -->
+                        <StackPanel x:Name="MarkdownBlocksPanel" Spacing="2" />
 
-                            <!--  Adds a new block at the end of the document  -->
-                            <ContentControl
-                                x:Name="MarkdownAddBlockArea"
-                                HorizontalContentAlignment="Stretch"
-                                AllowFocusOnInteraction="False"
-                                AutomationProperties.Name="Add text"
-                                IsTabStop="True"
-                                KeyDown="MarkdownAddBlockArea_KeyDown"
-                                Tapped="MarkdownAddBlockArea_Tapped"
-                                UseSystemFocusVisuals="True">
-                                <Border
-                                    MinHeight="48"
-                                    Padding="8,12,8,12"
-                                    Background="Transparent"
-                                    CornerRadius="4">
-                                    <TextBlock
-                                        FontSize="15"
-                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                        Text="Click to add text" />
-                                </Border>
-                            </ContentControl>
-                        </StackPanel>
-                    </Grid>
-                </ScrollViewer>
-            </Grid>
-        </SplitView>
+                        <!--  Adds a new block at the end of the document  -->
+                        <ContentControl
+                            x:Name="MarkdownAddBlockArea"
+                            HorizontalContentAlignment="Stretch"
+                            AllowFocusOnInteraction="False"
+                            AutomationProperties.Name="Add text"
+                            IsTabStop="True"
+                            KeyDown="MarkdownAddBlockArea_KeyDown"
+                            Tapped="MarkdownAddBlockArea_Tapped"
+                            UseSystemFocusVisuals="True">
+                            <Border
+                                MinHeight="48"
+                                Padding="8,12,8,12"
+                                Background="Transparent"
+                                CornerRadius="4">
+                                <TextBlock
+                                    FontSize="15"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="Click to add text" />
+                            </Border>
+                        </ContentControl>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Page>

@@ -25,6 +25,10 @@ namespace SkyNotepad.Views.Controls
         // Token of the Visibility callback of the target
         private long targetVisibilityToken;
 
+        // Tokens of the Grid.Column / Grid.ColumnSpan callbacks of the target
+        private long targetColumnToken;
+        private long targetColumnSpanToken;
+
         // "Replaced N", shown until the next search or change by the user
         private string replacedNote;
 
@@ -54,6 +58,8 @@ namespace SkyNotepad.Views.Controls
                     target.TextChanged -= Target_TextChanged;
                     target.SelectionChanged -= Target_SelectionChanged;
                     target.UnregisterPropertyChangedCallback(VisibilityProperty, targetVisibilityToken);
+                    target.UnregisterPropertyChangedCallback(Grid.ColumnProperty, targetColumnToken);
+                    target.UnregisterPropertyChangedCallback(Grid.ColumnSpanProperty, targetColumnSpanToken);
                 }
 
                 target = value;
@@ -71,8 +77,23 @@ namespace SkyNotepad.Views.Controls
                             Close(false);
                         }
                     });
+
+
+                    // Stays over the editor when it moves to another column (Markdown Split mode)
+                    targetColumnToken = target.RegisterPropertyChangedCallback(Grid.ColumnProperty, (sender, property) => FollowTargetColumn());
+                    targetColumnSpanToken = target.RegisterPropertyChangedCallback(Grid.ColumnSpanProperty, (sender, property) => FollowTargetColumn());
+                    FollowTargetColumn();
                 }
             }
+        }
+
+        /// <summary>
+        /// Puts the bar in the same grid column as the editor
+        /// </summary>
+        private void FollowTargetColumn()
+        {
+            Grid.SetColumn(this, Grid.GetColumn(target));
+            Grid.SetColumnSpan(this, Grid.GetColumnSpan(target));
         }
 
         /// <summary>

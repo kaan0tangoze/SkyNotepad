@@ -171,6 +171,8 @@ namespace SkyNotepad.Views.Settings
                     case "App Theme":
                     case "Dark Mode":
                     case "Light Mode":
+                    case "Markdown":
+                    case "Markdown Preview Position":
                         ContentFrame.Navigate(typeof(AppearancePage));
                         NavigationItemAppearance.IsSelected = true;
                         break;
