@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:controls="using:CommunityToolkit.WinUI.UI.Controls"
+    xmlns:skycontrols="using:SkyNotepad.Views.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -256,6 +257,51 @@
                                 IsEnabled="True"
                                 Modifiers="Control" />
                         </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+
+                    <!--  Find  -->
+                    <MenuFlyoutItem
+                        x:Name="MenuItemFind"
+                        Click="MenuItemFind_Click"
+                        Icon="Find"
+                        Text="Find">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F" Modifiers="Control" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+
+                    <!--  Find Next  -->
+                    <MenuFlyoutItem
+                        x:Name="MenuItemFindNext"
+                        Click="MenuItemFindNext_Click"
+                        Text="Find Next">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F3" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+
+                    <!--  Find Previous  -->
+                    <MenuFlyoutItem
+                        x:Name="MenuItemFindPrevious"
+                        Click="MenuItemFindPrevious_Click"
+                        Text="Find Previous">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F3" Modifiers="Shift" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+
+                    <!--  Replace  -->
+                    <MenuFlyoutItem
+                        x:Name="MenuItemReplace"
+                        Click="MenuItemReplace_Click"
+                        Text="Replace">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="H" Modifiers="Control" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE8AB;" />
+                        </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
 
@@ -625,6 +671,9 @@
                 Style="{StaticResource TextBoxStyle}"
                 Text="{Binding Document.Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 TextWrapping="{Binding Format.Wrap}" />
+
+            <!--  Find / Replace bar (Ctrl+F, Ctrl+H), floats over the editor in the editor's column  -->
+            <skycontrols:FindReplaceBar x:Name="FindReplaceBar" Canvas.ZIndex="1" />
 
             <!--  Formatted Markdown of the Preview and Split modes  -->
             <ScrollViewer

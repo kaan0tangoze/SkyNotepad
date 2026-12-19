@@ -91,6 +91,22 @@ namespace SkyNotepad.Views
             // Asks to save unsaved changes when the window is closed (X button, Alt+F4, taskbar)
             WindowHelper.AppWindow.Closing += AppWindow_Closing;
 
+            FindReplaceBar.Target = TextBox;
+            TextBox.PreviewKeyDown += TextBox_PreviewKeyDown;
+
+            // A focused text box (the editor, the find box, ...) handles these keys on its own
+            MenuFlyoutItem[] textBoxKeyItems =
+            {
+                MenuItemUndo, MenuItemRedo, MenuItemCut, MenuItemCopy, MenuItemPaste, MenuItemSelectAll
+            };
+            foreach (MenuFlyoutItem item in textBoxKeyItems)
+            {
+                foreach (KeyboardAccelerator accelerator in item.KeyboardAccelerators)
+                {
+                    accelerator.Invoked += TextBoxKeyAccelerator_Invoked;
+                }
+            }
+
             // Split mode: live preview and synced scrolling
             previewRenderTimer = DispatcherQueue.CreateTimer();
             previewRenderTimer.Interval = TimeSpan.FromMilliseconds(250);
@@ -134,6 +150,41 @@ namespace SkyNotepad.Views
             if (state != null)
             {
                 await ((MainViewModel)DataContext).File.RestoreSessionAsync(state);
+            }
+        }
+
+        /// <summary>
+        /// Skips the Edit menu command of Ctrl+Z, Ctrl+Y, Ctrl+X, Ctrl+C, Ctrl+V and Ctrl+A while a
+        /// text box has the focus: the text box already did it, so it would happen twice
+        /// (two pastes) or in the editor while the user types in the find box.
+        /// </summary>
+        /// <param name="sender">Keyboard Accelerator</param>
+        /// <param name="args">Invoked</param>
+        private void TextBoxKeyAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            if (XamlRoot != null && FocusManager.GetFocusedElement(XamlRoot) is TextBox)
+            {
+                args.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// Shift+F3 is Find previous here. The text box would also change the case of the
+        /// selected text with it, so it never gets the key.
+        /// </summary>
+        /// <param name="sender">Editor</param>
+        /// <param name="e">Key</param>
+        private void TextBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.F3
+                && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift)
+                    .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+            {
+                if (MenuItemFindPrevious.IsEnabled)
+                {
+                    FindReplaceBar.FindPrevious();
+                }
+                e.Handled = true;
             }
         }
 
@@ -430,7 +481,8 @@ namespace SkyNotepad.Views
             {
                 AppBarButtonUndo, AppBarButtonRedo, AppBarButtonCut, AppBarButtonCopy, AppBarButtonPaste,
                 MenuItemUndo, MenuItemRedo, MenuItemCut, MenuItemCopy, MenuItemPaste,
-                MenuSubItemSearch, MenuItemSelectAll, MenuItemTimeDate
+                MenuSubItemSearch, MenuItemSelectAll, MenuItemTimeDate,
+                MenuItemFind, MenuItemFindNext, MenuItemFindPrevious, MenuItemReplace
             };
             foreach (Control control in editorControls)
             {
@@ -1067,6 +1119,46 @@ namespace SkyNotepad.Views
             {
                 TextBox.SelectAll();
             }
+        }
+
+        /// <summary>
+        /// Opens the Find bar
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemFind_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.Open(false);
+        }
+
+        /// <summary>
+        /// Selects the next match of the Find bar
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemFindNext_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.FindNext();
+        }
+
+        /// <summary>
+        /// Selects the previous match of the Find bar
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemFindPrevious_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.FindPrevious();
+        }
+
+        /// <summary>
+        /// Opens the Find bar with the Replace row
+        /// </summary>
+        /// <param name="sender">Menu Flyout Item</param>
+        /// <param name="e">Click</param>
+        private void MenuItemReplace_Click(object sender, RoutedEventArgs e)
+        {
+            FindReplaceBar.Open(true);
         }
 
         /// <summary>
