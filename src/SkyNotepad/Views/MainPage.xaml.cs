@@ -28,8 +28,24 @@ namespace SkyNotepad.Views
         // Document shown on the page
         private readonly DocumentModel document;
 
-        // True while a Markdown file is shown formatted instead of as source
-        private bool isMarkdownViewMode;
+        // View mode picked for Markdown files (other files always show the source)
+        private MarkdownViewMode markdownMode = MarkdownSettings.ViewMode;
+
+        // True while the selected view mode is changed from code
+        private bool isSelectingMarkdownMode;
+
+        // Layout applied last, so the split sizes are only reset when the layout really changes
+        private bool isSplitLayoutApplied;
+        private MarkdownPreviewPosition appliedPreviewPosition;
+
+        // Renders the preview a moment after typing stops in the Split mode
+        private DispatcherQueueTimer previewRenderTimer;
+
+        // Scroll viewer inside the text editor, used for synced scrolling
+        private ScrollViewer editorScrollViewer;
+
+        // Side the user scrolls in the Split mode. Only this side moves the other one.
+        private ScrollViewer activeScroller;
 
         // Blocks shown in the View mode
         private MarkdownBlocks viewBlocks = new MarkdownBlocks();
@@ -49,6 +65,12 @@ namespace SkyNotepad.Views
         // True when a link was clicked, so the click does not also start editing the block
         private bool isLinkClicked;
 
+        // True once the last session was restored (Loaded runs again after the Settings page)
+        private static bool isSessionRestored;
+
+        // Saves the session shortly after the last change, so a crash or a shutdown keeps the text
+        private DispatcherQueueTimer sessionSaveTimer;
+
         /// <summary>
         /// Constructor for MainPage
         /// </summary>
@@ -64,6 +86,8 @@ namespace SkyNotepad.Views
             TabsViewModel tabs = ((MainViewModel)DataContext).Tabs;
             tabs.TabDeactivating += Tabs_TabDeactivating;
             tabs.TabActivated += Tabs_TabActivated;
+            // Opened and closed tabs are part of the session
+            tabs.Tabs.CollectionChanged += (sender, args) => ScheduleSessionSave();
             ActualThemeChanged += (sender, args) => UpdateMarkdownTheme();
 
             // The TextBox handles drag events itself, so they would not reach the grid otherwise
@@ -72,6 +96,129 @@ namespace SkyNotepad.Views
 
             // Asks to save unsaved changes when the window is closed (X button, Alt+F4, taskbar)
             WindowHelper.AppWindow.Closing += AppWindow_Closing;
+
+            // Split mode: live preview and synced scrolling
+            previewRenderTimer = DispatcherQueue.CreateTimer();
+            previewRenderTimer.Interval = TimeSpan.FromMilliseconds(250);
+            previewRenderTimer.IsRepeating = false;
+            previewRenderTimer.Tick += PreviewRenderTimer_Tick;
+
+            TextBox.Loaded += TextBox_Loaded;
+            MarkdownViewer.ViewChanged += MarkdownViewer_ViewChanged;
+            TextBox.PointerEntered += (sender, args) => activeScroller = editorScrollViewer;
+            TextBox.GotFocus += (sender, args) => activeScroller = editorScrollViewer;
+            // handledEventsToo: the TextBox handles the keys that move the caret
+            TextBox.AddHandler(KeyDownEvent, new KeyEventHandler((sender, args) => activeScroller = editorScrollViewer), true);
+            MarkdownViewer.PointerEntered += (sender, args) => activeScroller = MarkdownViewer;
+            MarkdownViewer.GotFocus += (sender, args) => activeScroller = MarkdownViewer;
+
+            UpdateMarkdownMode();
+
+            sessionSaveTimer = DispatcherQueue.CreateTimer();
+            sessionSaveTimer.Interval = TimeSpan.FromSeconds(2);
+            sessionSaveTimer.IsRepeating = false;
+            sessionSaveTimer.Tick += (sender, args) => ((MainViewModel)DataContext).File.SaveSession();
+
+            RecentFilesService.Changed += (sender, args) => BuildRecentFilesMenu();
+            BuildRecentFilesMenu();
+
+            AddFileShortcuts();
+        }
+
+        /// <summary>
+        /// Opens the files of the last session again, once per launch
+        /// </summary>
+        private async void RestoreSessionOnce()
+        {
+            if (isSessionRestored)
+            {
+                return;
+            }
+            isSessionRestored = true;
+
+            SessionState state = SessionService.Load();
+            if (state != null)
+            {
+                await ((MainViewModel)DataContext).File.RestoreSessionAsync(state);
+            }
+        }
+
+        /// <summary>
+        /// Saves the session 2 seconds after the document stopped changing
+        /// </summary>
+        private void ScheduleSessionSave()
+        {
+            // Changes made while the session is restored would overwrite it with an empty document
+            if (!isSessionRestored || !SessionService.IsEnabled)
+            {
+                return;
+            }
+            sessionSaveTimer.Stop();
+            sessionSaveTimer.Start();
+        }
+
+        /// <summary>
+        /// Fills File > Open recent with the recent files list
+        /// </summary>
+        private void BuildRecentFilesMenu()
+        {
+            MenuSubItemRecent.Items.Clear();
+
+            foreach (RecentFile recentFile in RecentFilesService.Files)
+            {
+                MenuFlyoutItem item = new MenuFlyoutItem()
+                {
+                    Text = recentFile.Name,
+                    Tag = recentFile
+                };
+                ToolTipService.SetToolTip(item, recentFile.Path);
+                AutomationProperties.SetName(item, recentFile.Name);
+                item.Click += async (sender, args) =>
+                    await ((MainViewModel)DataContext).File.OpenRecentFileAsync((RecentFile)((MenuFlyoutItem)sender).Tag);
+                MenuSubItemRecent.Items.Add(item);
+            }
+
+            if (MenuSubItemRecent.Items.Count == 0)
+            {
+                MenuSubItemRecent.Items.Add(new MenuFlyoutItem() { Text = "No recent files", IsEnabled = false });
+                return;
+            }
+
+            MenuSubItemRecent.Items.Add(new MenuFlyoutSeparator());
+            MenuFlyoutItem clearItem = new MenuFlyoutItem() { Text = "Clear recent files" };
+            clearItem.Click += (sender, args) => RecentFilesService.Clear();
+            MenuSubItemRecent.Items.Add(clearItem);
+        }
+
+        /// <summary>
+        /// Adds Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Alt+S to the page. On the File menu items they only worked
+        /// after the menu was opened once, because WinUI creates the menu items on first open.
+        /// </summary>
+        private void AddFileShortcuts()
+        {
+            // No shortcut tooltip on the whole page, the File menu shows the shortcuts
+            KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+
+            FileViewModel file = ((MainViewModel)DataContext).File;
+            AddShortcut(Windows.System.VirtualKey.N, Windows.System.VirtualKeyModifiers.Control, file.NewCommand);
+            AddShortcut(Windows.System.VirtualKey.O, Windows.System.VirtualKeyModifiers.Control, file.OpenCommand);
+            AddShortcut(Windows.System.VirtualKey.S, Windows.System.VirtualKeyModifiers.Control, file.SaveCommand);
+            AddShortcut(Windows.System.VirtualKey.S, Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Menu, file.SaveAsCommand);
+        }
+
+        private void AddShortcut(Windows.System.VirtualKey key, Windows.System.VirtualKeyModifiers modifiers, System.Windows.Input.ICommand command)
+        {
+            KeyboardAccelerator accelerator = new KeyboardAccelerator() { Key = key, Modifiers = modifiers };
+            accelerator.Invoked += (sender, args) =>
+            {
+                args.Handled = true;
+                // A second dialog or picker cannot open while one is shown
+                if (!DialogHelper.IsDialogOpen)
+                {
+                    command.Execute(null);
+                }
+            };
+            KeyboardAccelerators.Add(accelerator);
         }
 
         /// <summary>
@@ -82,6 +229,15 @@ namespace SkyNotepad.Views
         private async void AppWindow_Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
         {
             FileViewModel file = ((MainViewModel)DataContext).File;
+
+            // With session restore the unsaved text comes back on the next launch, so the window just closes
+            if (SessionService.IsEnabled)
+            {
+                sessionSaveTimer.Stop();
+                file.SaveSession();
+                return;
+            }
+
             if (!file.HasUnsavedTabs)
             {
                 return;
@@ -104,7 +260,7 @@ namespace SkyNotepad.Views
         }
 
         /// <summary>
-        /// Saves the cursor and the view of the tab that is left, and shows the editor while the file changes
+        /// Saves the cursor of the tab that is left
         /// </summary>
         /// <param name="sender">Tabs View Model</param>
         /// <param name="tab">Tab that is left</param>
@@ -113,28 +269,23 @@ namespace SkyNotepad.Views
             // Writes an open block edit into the file before the file is put away
             EndBlockEdit();
 
-            tab.IsMarkdownViewMode = isMarkdownViewMode;
             tab.SelectionStart = TextBox.SelectionStart;
             tab.SelectionLength = TextBox.SelectionLength;
-
-            isMarkdownViewMode = false;
-            UpdateMarkdownMode();
         }
 
         /// <summary>
-        /// Shows the file of the selected tab with its own cursor and view
+        /// Shows the file of the selected tab with its own cursor. The Markdown mode is the same for every tab.
         /// </summary>
         /// <param name="sender">Tabs View Model</param>
         /// <param name="tab">Selected tab</param>
         private void Tabs_TabActivated(object sender, DocumentTab tab)
         {
-            isMarkdownViewMode = tab.IsMarkdownViewMode && IsMarkdownFile;
-            MarkdownModeButton.Visibility = IsMarkdownFile ? Visibility.Visible : Visibility.Collapsed;
             UpdateMarkdownMode();
-            if (isMarkdownViewMode)
+            if (MarkdownViewer.Visibility == Visibility.Visible)
             {
                 MarkdownViewer.ChangeView(null, 0, null, true);
             }
+            ScheduleSessionSave();
 
             // Runs after the TextBox got the new text from the binding and after the click on the tab
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
@@ -182,8 +333,8 @@ namespace SkyNotepad.Views
 
         /// <summary>
         /// Tab shortcuts. Handled before the focused control gets the key: the multi-line TextBox
-        /// would type a Tab for Ctrl+Tab, and Ctrl+N of the closed File menu did not reach the menu item.
-        /// Ctrl+N new tab, Ctrl+W and Ctrl+F4 close tab, Ctrl+Tab next tab, Ctrl+Shift+Tab previous tab.
+        /// would type a Tab for Ctrl+Tab. Ctrl+W and Ctrl+F4 close the tab, Ctrl+Tab shows the next tab,
+        /// Ctrl+Shift+Tab the previous one. Ctrl+N (new tab) is in AddFileShortcuts.
         /// </summary>
         /// <param name="sender">Root Grid</param>
         /// <param name="e">Preview Key Down</param>
@@ -201,10 +352,6 @@ namespace SkyNotepad.Views
                 case Windows.System.VirtualKey.Tab:
                     e.Handled = true;
                     viewModel.Tabs.SelectNextTab(isShiftDown ? -1 : 1);
-                    break;
-                case Windows.System.VirtualKey.N when !isShiftDown:
-                    e.Handled = true;
-                    viewModel.File.NewCommand.Execute(null);
                     break;
                 case Windows.System.VirtualKey.W when !isShiftDown:
                 case Windows.System.VirtualKey.F4 when !isShiftDown:
@@ -279,57 +426,101 @@ namespace SkyNotepad.Views
             string.Equals(document.FileType, ".md", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Keeps the View / Editor button and the formatted view in sync with the document
+        /// View mode used for the open document. Files other than Markdown always show the source.
+        /// </summary>
+        private MarkdownViewMode CurrentMarkdownMode => IsMarkdownFile ? markdownMode : MarkdownViewMode.Source;
+
+        /// <summary>
+        /// Keeps the view mode selector and the formatted view in sync with the document
         /// </summary>
         /// <param name="sender">Document Model</param>
         /// <param name="e">Changed property</param>
         private void Document_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(DocumentModel.Text) || e.PropertyName == nameof(DocumentModel.FilePath)
+                || e.PropertyName == nameof(DocumentModel.IsDirty))
+            {
+                ScheduleSessionSave();
+            }
+
             if (e.PropertyName == nameof(DocumentModel.FileType))
             {
-                if (!IsMarkdownFile)
-                {
-                    // Other files can only be edited, and the next Markdown file starts in the editor
-                    isMarkdownViewMode = false;
-                }
-                MarkdownModeButton.Visibility = IsMarkdownFile ? Visibility.Visible : Visibility.Collapsed;
                 UpdateMarkdownMode();
             }
             else if (e.PropertyName == nameof(DocumentModel.Text) && !isUpdatingDocumentText
                 && MarkdownViewer.Visibility == Visibility.Visible)
             {
-                // Another file was opened while the formatted view is shown
-                RenderMarkdownView();
-                MarkdownViewer.ChangeView(null, 0, null, true);
+                if (CurrentMarkdownMode == MarkdownViewMode.Split)
+                {
+                    // Typed in the source: the preview follows once typing pauses
+                    previewRenderTimer.Stop();
+                    previewRenderTimer.Start();
+                }
+                else
+                {
+                    // Another file was opened while the formatted view is shown
+                    RenderMarkdownView();
+                    MarkdownViewer.ChangeView(null, 0, null, true);
+                }
             }
         }
 
         /// <summary>
-        /// Switches between the formatted view and the text editor
+        /// Renders the preview of the Split mode after the source changed
         /// </summary>
-        /// <param name="sender">Button</param>
-        /// <param name="e">Click</param>
-        private void MarkdownModeButton_Click(object sender, RoutedEventArgs e)
+        /// <param name="sender">Timer</param>
+        /// <param name="args"></param>
+        private void PreviewRenderTimer_Tick(DispatcherQueueTimer sender, object args)
         {
-            isMarkdownViewMode = !isMarkdownViewMode;
-            UpdateMarkdownMode();
+            // A block being edited in the preview keeps its editor; it renders when the edit ends
+            if (CurrentMarkdownMode != MarkdownViewMode.Split || blockEditor != null)
+            {
+                return;
+            }
+
+            RenderMarkdownView();
+            MarkdownViewer.UpdateLayout();
+            SyncScroll(editorScrollViewer, MarkdownViewer);
         }
 
         /// <summary>
-        /// Shows the formatted view or the text editor, depending on the selected mode
+        /// Applies the view mode picked by the user and keeps it for the next Markdown file
+        /// </summary>
+        /// <param name="sender">Segmented</param>
+        /// <param name="e">Selection Changed</param>
+        private void MarkdownModeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (isSelectingMarkdownMode)
+            {
+                return;
+            }
+
+            if (MarkdownModeSelector.SelectedItem is FrameworkElement item
+                && Enum.TryParse(item.Tag as string, out MarkdownViewMode mode)
+                && mode != markdownMode)
+            {
+                markdownMode = mode;
+                MarkdownSettings.ViewMode = mode;
+                UpdateMarkdownMode();
+            }
+        }
+
+        /// <summary>
+        /// Shows the text editor, the formatted view or both, depending on the selected mode
         /// </summary>
         private void UpdateMarkdownMode()
         {
-            bool isView = IsMarkdownFile && isMarkdownViewMode;
+            MarkdownViewMode mode = CurrentMarkdownMode;
+            bool showPreview = mode != MarkdownViewMode.Source;
+            bool isPreviewOnly = mode == MarkdownViewMode.Preview;
 
-            // The button names the mode it switches to
-            string targetMode = isView ? "Editor" : "View";
-            MarkdownModeText.Text = targetMode;
-            MarkdownModeIcon.Glyph = isView ? "\uE70F" : "\uE890";
-            AutomationProperties.SetName(MarkdownModeButton, targetMode);
-            ToolTipService.SetToolTip(MarkdownModeButton, isView ? "Edit Markdown source" : "Show formatted Markdown");
+            MarkdownModeSelector.Visibility = IsMarkdownFile ? Visibility.Visible : Visibility.Collapsed;
+            isSelectingMarkdownMode = true;
+            MarkdownModeSelector.SelectedIndex = (int)markdownMode;
+            isSelectingMarkdownMode = false;
 
-            if (isView)
+            previewRenderTimer?.Stop();
+            if (showPreview)
             {
                 RenderMarkdownView();
             }
@@ -337,15 +528,18 @@ namespace SkyNotepad.Views
             {
                 ClearMarkdownView();
             }
-            MarkdownViewer.Visibility = isView ? Visibility.Visible : Visibility.Collapsed;
-            TextBox.Visibility = isView ? Visibility.Collapsed : Visibility.Visible;
+            MarkdownViewer.Visibility = showPreview ? Visibility.Visible : Visibility.Collapsed;
+            TextBox.Visibility = isPreviewOnly ? Visibility.Collapsed : Visibility.Visible;
+            UpdateEditorLayout();
 
-            // The side preview would show the same content twice
-            MainSplitView.IsPaneOpen = !isView && AppBarButtonMarkdownPreview.IsChecked == true;
-            AppBarButtonMarkdownPreview.IsEnabled = !isView;
+            if (mode == MarkdownViewMode.Split)
+            {
+                // Sizes are known after the layout pass
+                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => SyncScroll(editorScrollViewer, MarkdownViewer));
+            }
 
             // These act on the hidden text editor, so they must not change the text.
-            // Block editors of the View mode have their own undo, cut, copy and paste.
+            // Block editors of the Preview mode have their own undo, cut, copy and paste.
             // Disabling the menu items also turns off their keyboard shortcuts.
             Control[] editorControls =
             {
@@ -355,8 +549,144 @@ namespace SkyNotepad.Views
             };
             foreach (Control control in editorControls)
             {
-                control.IsEnabled = !isView;
+                control.IsEnabled = !isPreviewOnly;
             }
+        }
+
+        /// <summary>
+        /// Places the text editor and the preview in the columns of the editor grid.
+        /// In the Split mode the preview takes the side picked in Settings.
+        /// </summary>
+        private void UpdateEditorLayout()
+        {
+            MarkdownViewMode mode = CurrentMarkdownMode;
+            bool isSplit = mode == MarkdownViewMode.Split;
+            MarkdownPreviewPosition position = MarkdownSettings.PreviewPosition;
+
+            if (isSplit)
+            {
+                bool isPreviewLeft = position == MarkdownPreviewPosition.Left;
+                FrameworkElement first = isPreviewLeft ? MarkdownViewer : TextBox;
+                FrameworkElement second = isPreviewLeft ? TextBox : MarkdownViewer;
+                Grid.SetColumn(first, 0);
+                Grid.SetColumnSpan(first, 1);
+                Grid.SetColumn(second, 2);
+                Grid.SetColumnSpan(second, 1);
+
+                // Half and half when the Split mode starts or the sides swap. Sizes dragged by the user stay otherwise.
+                if (!isSplitLayoutApplied || appliedPreviewPosition != position)
+                {
+                    EditorColumnFirst.Width = new GridLength(1, GridUnitType.Star);
+                    EditorColumnSecond.Width = new GridLength(1, GridUnitType.Star);
+                }
+                EditorColumnFirst.MinWidth = 200;
+                EditorColumnSecond.MinWidth = 200;
+                MarkdownSplitter.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                // One side only: it takes the whole width
+                foreach (FrameworkElement element in new FrameworkElement[] { TextBox, MarkdownViewer })
+                {
+                    Grid.SetColumn(element, 0);
+                    Grid.SetColumnSpan(element, 3);
+                }
+                EditorColumnFirst.MinWidth = 0;
+                EditorColumnSecond.MinWidth = 0;
+                EditorColumnFirst.Width = new GridLength(1, GridUnitType.Star);
+                EditorColumnSecond.Width = new GridLength(0);
+                MarkdownSplitter.Visibility = Visibility.Collapsed;
+            }
+
+            isSplitLayoutApplied = isSplit;
+            appliedPreviewPosition = position;
+        }
+
+        /// <summary>
+        /// Finds the scroll viewer of the text editor once its template is loaded
+        /// </summary>
+        /// <param name="sender">Text Box</param>
+        /// <param name="e">Loaded</param>
+        private void TextBox_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (editorScrollViewer != null)
+            {
+                return;
+            }
+
+            editorScrollViewer = FindDescendant<ScrollViewer>(TextBox);
+            if (editorScrollViewer != null)
+            {
+                editorScrollViewer.ViewChanged += EditorScrollViewer_ViewChanged;
+            }
+        }
+
+        /// <summary>
+        /// Moves the preview with the source in the Split mode
+        /// </summary>
+        /// <param name="sender">Scroll Viewer of the text editor</param>
+        /// <param name="e">View Changed</param>
+        private void EditorScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+        {
+            if (!ReferenceEquals(activeScroller, MarkdownViewer))
+            {
+                SyncScroll(editorScrollViewer, MarkdownViewer);
+            }
+        }
+
+        /// <summary>
+        /// Moves the source with the preview in the Split mode
+        /// </summary>
+        /// <param name="sender">Scroll Viewer of the preview</param>
+        /// <param name="e">View Changed</param>
+        private void MarkdownViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+        {
+            if (ReferenceEquals(activeScroller, MarkdownViewer))
+            {
+                SyncScroll(MarkdownViewer, editorScrollViewer);
+            }
+        }
+
+        /// <summary>
+        /// Scrolls one side of the Split mode to the same relative position as the other.
+        /// Source and preview have different heights, so the position is matched as a fraction.
+        /// </summary>
+        /// <param name="from">Side the user scrolled</param>
+        /// <param name="to">Side that follows</param>
+        private void SyncScroll(ScrollViewer from, ScrollViewer to)
+        {
+            if (CurrentMarkdownMode != MarkdownViewMode.Split || from == null || to == null)
+            {
+                return;
+            }
+
+            double fraction = from.ScrollableHeight > 0 ? from.VerticalOffset / from.ScrollableHeight : 0;
+            to.ChangeView(null, fraction * to.ScrollableHeight, null, true);
+        }
+
+        /// <summary>
+        /// Finds the first element of a type inside another element
+        /// </summary>
+        /// <typeparam name="T">Type of the element</typeparam>
+        /// <param name="parent">Element to search in</param>
+        /// <returns>The element, or null when there is none</returns>
+        private static T FindDescendant<T>(DependencyObject parent) where T : DependencyObject
+        {
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int index = 0; index < count; index++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, index);
+                if (child is T found)
+                {
+                    return found;
+                }
+                T descendant = FindDescendant<T>(child);
+                if (descendant != null)
+                {
+                    return descendant;
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -401,6 +731,14 @@ namespace SkyNotepad.Views
 
             // The theme may have been changed in Settings while this page was not shown
             UpdateMarkdownTheme();
+
+            // The side of the preview may have been changed in Settings
+            if (CurrentMarkdownMode == MarkdownViewMode.Split && appliedPreviewPosition != MarkdownSettings.PreviewPosition)
+            {
+                UpdateEditorLayout();
+            }
+
+            RestoreSessionOnce();
         }
 
         /// <summary>
@@ -409,7 +747,6 @@ namespace SkyNotepad.Views
         /// </summary>
         private void UpdateMarkdownTheme()
         {
-            MarkdownTextBlock.RequestedTheme = ActualTheme;
             MarkdownBlocksPanel.RequestedTheme = ActualTheme;
 
             // Colors are applied while rendering, so the blocks have to be created again.
@@ -462,6 +799,7 @@ namespace SkyNotepad.Views
                 RequestedTheme = ActualTheme,
                 Text = viewBlocks.GetRenderText(viewBlocks.Blocks[index])
             };
+            MarkdownSettings.ApplyFonts(markdown);
             markdown.LinkClicked += MarkdownViewer_LinkClicked;
 
             Border border = new Border
@@ -861,25 +1199,6 @@ namespace SkyNotepad.Views
             else 
             {
                 TextBox.IsSpellCheckEnabled = false;
-            }
-        }
-
-        /// <summary>
-        /// Toggle Markdown preview on or off
-        /// </summary>
-        /// <param name="sender">App Bar Button</param>
-        /// <param name="e">Click</param>
-        private void AppBarButtonMarkdownPreview_Click(object sender, RoutedEventArgs e)
-        {
-            if (MainSplitView.IsPaneOpen == true)
-            {
-                MainSplitView.IsPaneOpen = false;
-                AppBarButtonMarkdownPreview.Icon = new SymbolIcon(Symbol.ClosePane);
-            }
-            else
-            {
-                MainSplitView.IsPaneOpen = true;
-                AppBarButtonMarkdownPreview.Icon = new SymbolIcon(Symbol.OpenPane);
             }
         }
 

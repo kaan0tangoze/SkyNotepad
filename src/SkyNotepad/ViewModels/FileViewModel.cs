@@ -66,6 +66,7 @@ namespace SkyNotepad.ViewModels
             Document.FilePath = string.Empty;
             Document.FileType = string.Empty;
             Document.Text = string.Empty;
+            Document.LineEnding = "\r\n";
             Document.IsSaved = false;
             Document.DateCreated = string.Empty;
             Document.MarkAsSaved();
@@ -173,7 +174,7 @@ namespace SkyNotepad.ViewModels
                 try
                 {
                     StorageFile storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(Document.FileToken);
-                    await FileIO.WriteTextAsync(storageFile, Document.Text);
+                    await FileIO.WriteTextAsync(storageFile, Document.GetTextForSave());
                     Document.MarkAsSaved();
                     return true;
                 }
@@ -214,9 +215,9 @@ namespace SkyNotepad.ViewModels
                 if (storageFile != null)
                 {
                     CachedFileManager.DeferUpdates(storageFile);
-                    await FileIO.WriteTextAsync(storageFile, Document.Text);
+                    await FileIO.WriteTextAsync(storageFile, Document.GetTextForSave());
                     FileUpdateStatus updateStatus = await CachedFileManager.CompleteUpdatesAsync(storageFile);
-                    Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
+                    SetFile(storageFile);
                     Document.FileName = storageFile.Name;
                     Document.FilePath = storageFile.Path;
                     Document.FileType = storageFile.FileType;
@@ -315,24 +316,202 @@ namespace SkyNotepad.ViewModels
             }
 
             // Read before the tab is made, so a file that can not be read leaves no empty tab
-            string text;
+            string text = await ReadFileAsync(storageFile);
+            Tabs.PrepareTabForFile();
+            ShowFile(storageFile, text);
+        }
+
+        /// <summary>
+        /// Reads the text of a file
+        /// </summary>
+        /// <param name="storageFile">File to read</param>
+        private static async Task<string> ReadFileAsync(StorageFile storageFile)
+        {
+            // Read access is enough here, and it also works for read-only files
             var stream = await storageFile.OpenAsync(FileAccessMode.Read);
             using (StreamReader sReader = new StreamReader(stream.AsStream()))
             {
-                text = sReader.ReadToEnd();
+                return sReader.ReadToEnd();
             }
+        }
 
-            Tabs.PrepareTabForFile();
+        /// <summary>
+        /// Shows a file in the selected tab
+        /// </summary>
+        /// <param name="storageFile">File</param>
+        /// <param name="text">Text of the file</param>
+        private void ShowFile(StorageFile storageFile, string text)
+        {
+            Document.LineEnding = DocumentModel.DetectLineEnding(text);
             Document.Text = text;
 
             // Without a token "Save" has no file to write to (it used to throw for opened files)
-            Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
+            SetFile(storageFile);
             Document.FileName = storageFile.Name;
             Document.FilePath = storageFile.Path;
             Document.FileType = storageFile.FileType;
             Document.DateCreated = storageFile.DateCreated.ToString();
             Document.IsSaved = true;
             Document.MarkAsSaved();
+        }
+
+        /// <summary>
+        /// Gives the document a token for its file and adds the file to the recent files
+        /// </summary>
+        /// <param name="storageFile">File of the document</param>
+        private void SetFile(StorageFile storageFile)
+        {
+            // The FutureAccessList holds at most 1000 files, so the token of the previous file is given back
+            // (a file opened in a new tab has no token yet, so other tabs keep theirs)
+            if (!string.IsNullOrEmpty(Document.FileToken))
+            {
+                try
+                {
+                    StorageApplicationPermissions.FutureAccessList.Remove(Document.FileToken);
+                }
+                catch
+                {
+                    // Windows may have dropped the token already
+                }
+            }
+            Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
+
+            RecentFilesService.Add(storageFile);
+        }
+
+        /// <summary>
+        /// Opens a file of File > Open recent in a new tab
+        /// </summary>
+        /// <param name="recentFile">Recent file</param>
+        public async Task OpenRecentFileAsync(RecentFile recentFile)
+        {
+            StorageFile storageFile = await RecentFilesService.GetFileAsync(recentFile);
+            if (storageFile == null)
+            {
+                await ShowMessageDialogAsync(recentFile.Path + " couldn't be found. It was moved, renamed or deleted, so it is removed from the recent files.");
+                return;
+            }
+
+            try
+            {
+                await OpenFileInTabAsync(storageFile);
+            }
+            catch
+            {
+                await ShowMessageDialogAsync("File Couldn't Opened! Try Again.");
+            }
+        }
+
+        /// <summary>
+        /// Opens the tabs of the last session again, with their unsaved text
+        /// </summary>
+        /// <param name="state">Saved session</param>
+        public async Task RestoreSessionAsync(SessionState state)
+        {
+            if (state?.Documents == null || state.Documents.Count == 0)
+            {
+                return;
+            }
+
+            // Tab of each saved document, null for documents that had nothing to restore
+            List<DocumentTab> restoredTabs = new List<DocumentTab>();
+            foreach (SessionDocument saved in state.Documents)
+            {
+                restoredTabs.Add(await RestoreDocumentAsync(saved) ? Tabs.SelectedTab : null);
+            }
+
+            // Shows the tab that was selected when the app closed
+            int activeIndex = Math.Clamp(state.ActiveIndex, 0, state.Documents.Count - 1);
+            DocumentTab activeTab = restoredTabs[activeIndex] ?? restoredTabs.LastOrDefault(tab => tab != null);
+            if (activeTab != null)
+            {
+                Tabs.SelectedTab = activeTab;
+            }
+        }
+
+        /// <summary>
+        /// Opens one document of the last session in a tab
+        /// </summary>
+        /// <param name="saved">Saved document</param>
+        /// <returns>True when a tab was opened for it</returns>
+        private async Task<bool> RestoreDocumentAsync(SessionDocument saved)
+        {
+            StorageFile storageFile = null;
+            string text = null;
+            if (!string.IsNullOrEmpty(saved.FileToken))
+            {
+                try
+                {
+                    storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(saved.FileToken);
+                    text = await ReadFileAsync(storageFile);
+                }
+                catch
+                {
+                    // The file was moved, renamed or deleted
+                    storageFile = null;
+                }
+            }
+
+            bool hasUnsavedText = saved.IsDirty && saved.Text != null;
+            if (storageFile == null && (!hasUnsavedText || saved.Text.Length == 0))
+            {
+                // Nothing that is not on the disk already
+                return false;
+            }
+
+            if (storageFile != null && Tabs.SelectTabWithFile(storageFile.Path))
+            {
+                // Listed twice in the session file
+                return true;
+            }
+
+            Tabs.PrepareTabForFile();
+            if (storageFile != null)
+            {
+                // The file on the disk is the saved state, so the restored text shows as a change to it
+                ShowFile(storageFile, text);
+            }
+            else
+            {
+                // Keeps the text even when its file is gone; Save asks for a new place
+                Document.FileName = string.IsNullOrEmpty(saved.FileName) ? "Untitled" : saved.FileName;
+                Document.FilePath = string.Empty;
+                Document.FileType = saved.FileType ?? string.Empty;
+                Document.Text = string.Empty;
+                Document.LineEnding = "\r\n";
+                Document.IsSaved = false;
+                Document.DateCreated = string.Empty;
+                Document.FileToken = null;
+                Document.MarkAsSaved();
+            }
+
+            if (hasUnsavedText)
+            {
+                Document.Text = saved.Text;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Saves every open tab, so the next launch opens them again
+        /// </summary>
+        public void SaveSession()
+        {
+            List<SessionDocument> documents = new List<SessionDocument>();
+            int activeIndex = 0;
+            foreach (DocumentTab tab in Tabs.Tabs)
+            {
+                if (ReferenceEquals(tab, Tabs.SelectedTab))
+                {
+                    activeIndex = documents.Count;
+                    documents.Add(SessionService.FromDocument(Document));
+                }
+                else if (tab.State != null)
+                {
+                    documents.Add(SessionService.FromState(tab.State, tab.IsDirty));
+                }
+            }
+            SessionService.Save(documents, activeIndex);
         }
 
         /// <summary>
@@ -375,7 +554,8 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private async void ExitRequest()
         {
-            if (HasUnsavedTabs)
+            // With session restore the unsaved text comes back on the next launch, so there is nothing to ask
+            if (HasUnsavedTabs && !SessionService.IsEnabled)
             {
                 // The save dialogs already ask, so a second "Exit?" dialog is not needed
                 if (await ConfirmCloseAllTabsAsync())
@@ -401,6 +581,8 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private void Exit()
         {
+            // Application.Exit does not raise AppWindow.Closing, so the session is saved here
+            SaveSession();
             Application.Current.Exit();
         }
     }

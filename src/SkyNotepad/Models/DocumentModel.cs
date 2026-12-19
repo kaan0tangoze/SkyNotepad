@@ -68,6 +68,36 @@ namespace SkyNotepad.Models
             return (text ?? string.Empty).Replace("\r\n", "\r").Replace('\n', '\r');
         }
 
+        /// <summary>
+        /// Line break of the opened file ("\r\n", "\n" or "\r"). New files use "\r\n" like Windows Notepad.
+        /// </summary>
+        public string LineEnding { get; set; } = "\r\n";
+
+        /// <summary>
+        /// Finds the line break a file uses, from its first line break. Files without one get "\r\n".
+        /// </summary>
+        public static string DetectLineEnding(string text)
+        {
+            int index = (text ?? string.Empty).IndexOfAny(new[] { '\r', '\n' });
+            if (index < 0)
+            {
+                return "\r\n";
+            }
+            if (text[index] == '\n')
+            {
+                return "\n";
+            }
+            return index + 1 < text.Length && text[index + 1] == '\n' ? "\r\n" : "\r";
+        }
+
+        /// <summary>
+        /// Text to write to the file: every line break becomes LineEnding, so saving keeps the file's own line breaks
+        /// </summary>
+        public string GetTextForSave()
+        {
+            return NormalizeLineEndings(Text).Replace("\r", LineEnding);
+        }
+
         private string _selectedText;
         public string SelectedText
         {
@@ -143,6 +173,7 @@ namespace SkyNotepad.Models
                 FileName = FileName,
                 FilePath = FilePath,
                 FileType = FileType,
+                LineEnding = LineEnding,
                 DateCreated = DateCreated,
                 IsSaved = IsSaved,
                 FileToken = FileToken
@@ -159,6 +190,7 @@ namespace SkyNotepad.Models
             FileName = state.FileName;
             FilePath = state.FilePath;
             FileType = state.FileType;
+            LineEnding = string.IsNullOrEmpty(state.LineEnding) ? "\r\n" : state.LineEnding;
             DateCreated = state.DateCreated;
             IsSaved = state.IsSaved;
             FileToken = state.FileToken;
@@ -178,6 +210,7 @@ namespace SkyNotepad.Models
         public string FileName { get; set; }
         public string FilePath { get; set; }
         public string FileType { get; set; }
+        public string LineEnding { get; set; } = "\r\n";
         public string DateCreated { get; set; }
         public bool IsSaved { get; set; }
         public string FileToken { get; set; }

@@ -24,6 +24,8 @@ namespace SkyNotepad.Services
             "Last Updated",
             "License",
             "Light Mode",
+            "Markdown",
+            "Markdown Preview Position",
             "Other Links",
             "Shortcuts",
             "Version",

@@ -57,11 +57,6 @@ namespace SkyNotepad.Models
         public int SelectionLength { get; set; }
 
         /// <summary>
-        /// True when the Markdown file of the tab was shown formatted
-        /// </summary>
-        public bool IsMarkdownViewMode { get; set; }
-
-        /// <summary>
         /// Updates the header from the file of the tab
         /// </summary>
         public void Update(string fileName, string filePath, bool isDirty)
