@@ -6,6 +6,10 @@
     <RootNamespace>SkyNotepad</RootNamespace>
     <AssemblyName>SkyNotepad</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Icon of SkyNotepad.exe in File Explorer -->
+    <ApplicationIcon>Assets\SkyNotepad.ico</ApplicationIcon>
+    <!-- Program.cs has Main: it sends a file opened while the app runs to the open window -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <Platforms>x86;x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
