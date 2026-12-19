@@ -65,6 +65,12 @@ namespace SkyNotepad.Views
         // True when a link was clicked, so the click does not also start editing the block
         private bool isLinkClicked;
 
+        // True once the last session was restored (Loaded runs again after the Settings page)
+        private static bool isSessionRestored;
+
+        // Saves the session shortly after the last change, so a crash or a shutdown keeps the text
+        private DispatcherQueueTimer sessionSaveTimer;
+
         /// <summary>
         /// Constructor for MainPage
         /// </summary>
@@ -101,6 +107,79 @@ namespace SkyNotepad.Views
             MarkdownViewer.GotFocus += (sender, args) => activeScroller = MarkdownViewer;
 
             UpdateMarkdownMode();
+
+            sessionSaveTimer = DispatcherQueue.CreateTimer();
+            sessionSaveTimer.Interval = TimeSpan.FromSeconds(2);
+            sessionSaveTimer.IsRepeating = false;
+            sessionSaveTimer.Tick += (sender, args) => ((MainViewModel)DataContext).File.SaveSession();
+
+            RecentFilesService.Changed += (sender, args) => BuildRecentFilesMenu();
+            BuildRecentFilesMenu();
+        }
+
+        /// <summary>
+        /// Opens the files of the last session again, once per launch
+        /// </summary>
+        private async void RestoreSessionOnce()
+        {
+            if (isSessionRestored)
+            {
+                return;
+            }
+            isSessionRestored = true;
+
+            SessionState state = SessionService.Load();
+            if (state != null)
+            {
+                await ((MainViewModel)DataContext).File.RestoreSessionAsync(state);
+            }
+        }
+
+        /// <summary>
+        /// Saves the session 2 seconds after the document stopped changing
+        /// </summary>
+        private void ScheduleSessionSave()
+        {
+            // Changes made while the session is restored would overwrite it with an empty document
+            if (!isSessionRestored || !SessionService.IsEnabled)
+            {
+                return;
+            }
+            sessionSaveTimer.Stop();
+            sessionSaveTimer.Start();
+        }
+
+        /// <summary>
+        /// Fills File > Open recent with the recent files list
+        /// </summary>
+        private void BuildRecentFilesMenu()
+        {
+            MenuSubItemRecent.Items.Clear();
+
+            foreach (RecentFile recentFile in RecentFilesService.Files)
+            {
+                MenuFlyoutItem item = new MenuFlyoutItem()
+                {
+                    Text = recentFile.Name,
+                    Tag = recentFile
+                };
+                ToolTipService.SetToolTip(item, recentFile.Path);
+                AutomationProperties.SetName(item, recentFile.Name);
+                item.Click += async (sender, args) =>
+                    await ((MainViewModel)DataContext).File.OpenRecentFileAsync((RecentFile)((MenuFlyoutItem)sender).Tag);
+                MenuSubItemRecent.Items.Add(item);
+            }
+
+            if (MenuSubItemRecent.Items.Count == 0)
+            {
+                MenuSubItemRecent.Items.Add(new MenuFlyoutItem() { Text = "No recent files", IsEnabled = false });
+                return;
+            }
+
+            MenuSubItemRecent.Items.Add(new MenuFlyoutSeparator());
+            MenuFlyoutItem clearItem = new MenuFlyoutItem() { Text = "Clear recent files" };
+            clearItem.Click += (sender, args) => RecentFilesService.Clear();
+            MenuSubItemRecent.Items.Add(clearItem);
         }
 
         /// <summary>
@@ -111,6 +190,15 @@ namespace SkyNotepad.Views
         private async void AppWindow_Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
         {
             FileViewModel file = ((MainViewModel)DataContext).File;
+
+            // With session restore the unsaved text comes back on the next launch, so the window just closes
+            if (SessionService.IsEnabled)
+            {
+                sessionSaveTimer.Stop();
+                file.SaveSession();
+                return;
+            }
+
             if (!file.Document.IsDirty)
             {
                 return;
@@ -201,6 +289,12 @@ namespace SkyNotepad.Views
         /// <param name="e">Changed property</param>
         private void Document_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(DocumentModel.Text) || e.PropertyName == nameof(DocumentModel.FilePath)
+                || e.PropertyName == nameof(DocumentModel.IsDirty))
+            {
+                ScheduleSessionSave();
+            }
+
             if (e.PropertyName == nameof(DocumentModel.FileType))
             {
                 UpdateMarkdownMode();
@@ -495,6 +589,8 @@ namespace SkyNotepad.Views
             {
                 UpdateEditorLayout();
             }
+
+            RestoreSessionOnce();
         }
 
         /// <summary>
