@@ -1,5 +1,6 @@
 // Librarys
 using System;
+using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -26,6 +27,21 @@ namespace SkyNotepad.Helpers
         /// Root frame of the main window (the old Window.Current.Content as Frame)
         /// </summary>
         public static Frame RootFrame => App.MainWindow?.Content as Frame;
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        /// <summary>
+        /// Shows the main window in front of other windows, restoring it when it is minimized
+        /// </summary>
+        public static void BringToFront()
+        {
+            if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized)
+            {
+                presenter.Restore();
+            }
+            SetForegroundWindow(WindowHandle);
+        }
 
         /// <summary>
         /// Hides default title bar and replaces it with the given XAML element (drag region)

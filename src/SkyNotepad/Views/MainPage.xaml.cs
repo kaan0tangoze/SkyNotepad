@@ -166,6 +166,22 @@ namespace SkyNotepad.Views
             {
                 await ((MainViewModel)DataContext).File.RestoreSessionAsync(state);
             }
+
+            // Files opened from File Explorer come after the session, so their tab is the one shown
+            await OpenActivatedFilesAsync();
+            App.FilesActivated += async (sender, args) => await OpenActivatedFilesAsync();
+        }
+
+        /// <summary>
+        /// Opens the files SkyNotepad was launched with (File Explorer, "Open with"), each in a tab
+        /// </summary>
+        private async System.Threading.Tasks.Task OpenActivatedFilesAsync()
+        {
+            List<StorageFile> files = App.TakePendingFiles();
+            if (files.Count > 0)
+            {
+                await ((MainViewModel)DataContext).File.OpenDroppedFilesAsync(files);
+            }
         }
 
         /// <summary>
