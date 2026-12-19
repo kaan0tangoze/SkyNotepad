@@ -167,7 +167,7 @@ namespace SkyNotepad.ViewModels
                     CachedFileManager.DeferUpdates(storageFile);
                     await FileIO.WriteTextAsync(storageFile, Document.Text);
                     FileUpdateStatus updateStatus = await CachedFileManager.CompleteUpdatesAsync(storageFile);
-                    Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
+                    SetFile(storageFile);
                     Document.FileName = storageFile.Name;
                     Document.FilePath = storageFile.Path;
                     Document.FileType = storageFile.FileType;
@@ -266,13 +266,136 @@ namespace SkyNotepad.ViewModels
             }
 
             // Without a token "Save" has no file to write to (it used to throw for opened files)
-            Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
+            SetFile(storageFile);
             Document.FileName = storageFile.Name;
             Document.FilePath = storageFile.Path;
             Document.FileType = storageFile.FileType;
             Document.DateCreated = storageFile.DateCreated.ToString();
             Document.IsSaved = true;
             Document.MarkAsSaved();
+        }
+
+        /// <summary>
+        /// Gives the document access to its file and puts the file on the recent files list
+        /// </summary>
+        /// <param name="storageFile">Opened or saved file</param>
+        private void SetFile(StorageFile storageFile)
+        {
+            // The FutureAccessList holds at most 1000 files, so the token of the previous file is given back
+            if (!string.IsNullOrEmpty(Document.FileToken))
+            {
+                try
+                {
+                    StorageApplicationPermissions.FutureAccessList.Remove(Document.FileToken);
+                }
+                catch
+                {
+                    // Windows may have dropped the token already
+                }
+            }
+            Document.FileToken = StorageApplicationPermissions.FutureAccessList.Add(storageFile);
+
+            RecentFilesService.Add(storageFile);
+        }
+
+        /// <summary>
+        /// Opens a file from File > Open recent
+        /// </summary>
+        /// <param name="recentFile">Entry of the recent files list</param>
+        public async Task OpenRecentFileAsync(RecentFile recentFile)
+        {
+            if (!await ConfirmDiscardChangesAsync())
+            {
+                return;
+            }
+
+            StorageFile storageFile = await RecentFilesService.GetFileAsync(recentFile);
+            if (storageFile == null)
+            {
+                await ShowMessageDialogAsync(recentFile.Path + " couldn't be found. It was moved, renamed or deleted, so it is removed from the recent files.");
+                return;
+            }
+
+            try
+            {
+                await LoadFileAsync(storageFile);
+            }
+            catch
+            {
+                await ShowMessageDialogAsync("File Couldn't Opened! Try Again.");
+            }
+        }
+
+        /// <summary>
+        /// Opens the document of the last session again, with its unsaved text
+        /// </summary>
+        /// <param name="state">Saved session</param>
+        public async Task RestoreSessionAsync(SessionState state)
+        {
+            // Only one document can be open for now: the active one is restored
+            if (state?.Documents == null || state.Documents.Count == 0)
+            {
+                return;
+            }
+            SessionDocument saved = state.Documents[Math.Clamp(state.ActiveIndex, 0, state.Documents.Count - 1)];
+
+            StorageFile storageFile = null;
+            if (!string.IsNullOrEmpty(saved.FileToken))
+            {
+                try
+                {
+                    storageFile = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(saved.FileToken);
+                }
+                catch
+                {
+                    // The file was moved, renamed or deleted
+                }
+            }
+
+            if (storageFile != null)
+            {
+                try
+                {
+                    // The file on the disk is the saved state, so the restored text shows as a change to it
+                    await LoadFileAsync(storageFile);
+                }
+                catch
+                {
+                    storageFile = null;
+                }
+            }
+
+            if (storageFile == null)
+            {
+                if (!saved.IsDirty || string.IsNullOrEmpty(saved.Text))
+                {
+                    // Nothing that is not on the disk already
+                    return;
+                }
+
+                // Keeps the text even when its file is gone; Save asks for a new place
+                Document.FileName = string.IsNullOrEmpty(saved.FileName) ? "Untitled" : saved.FileName;
+                Document.FilePath = string.Empty;
+                Document.FileType = saved.FileType ?? string.Empty;
+                Document.Text = string.Empty;
+                Document.IsSaved = false;
+                Document.DateCreated = string.Empty;
+                Document.FileToken = null;
+                Document.MarkAsSaved();
+            }
+
+            if (saved.IsDirty && saved.Text != null)
+            {
+                Document.Text = saved.Text;
+            }
+        }
+
+        /// <summary>
+        /// Saves the session for the next launch (does nothing when the setting is off)
+        /// </summary>
+        public void SaveSession()
+        {
+            SessionService.Save(new[] { Document });
         }
 
         /// <summary>
@@ -315,7 +438,8 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private async void ExitRequest()
         {
-            if (Document.IsDirty)
+            // With session restore the unsaved text comes back on the next launch, so there is nothing to ask
+            if (Document.IsDirty && !SessionService.IsEnabled)
             {
                 // The save dialog already asks, so a second "Exit?" dialog is not needed
                 if (await ConfirmDiscardChangesAsync())
@@ -341,6 +465,8 @@ namespace SkyNotepad.ViewModels
         /// </summary>
         private void Exit()
         {
+            // Application.Exit does not raise AppWindow.Closing, so the session is saved here
+            SaveSession();
             Application.Current.Exit();
         }
     }

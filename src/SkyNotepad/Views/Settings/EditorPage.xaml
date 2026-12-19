@@ -10,6 +10,20 @@
     mc:Ignorable="d">
 
     <StackPanel Spacing="4">
+        <!--  Restore previous session  -->
+        <controls:SettingsCard
+            x:Name="SettingsCardRestoreSession"
+            Description="Reopen the last file and keep unsaved text when SkyNotepad closes. When off, SkyNotepad asks to save changes before closing."
+            Header="Restore previous session">
+            <controls:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE81C;" />
+            </controls:SettingsCard.HeaderIcon>
+            <ToggleSwitch
+                x:Name="ToggleSwitchRestoreSession"
+                AutomationProperties.Name="Restore previous session"
+                Toggled="ToggleSwitchRestoreSession_Toggled" />
+        </controls:SettingsCard>
+
         <controls:SettingsCard x:Name="settingsCard"
                                Description="This is a default card, with the Header, HeaderIcon, Description and Content set."
                                Header="This is the Header">
