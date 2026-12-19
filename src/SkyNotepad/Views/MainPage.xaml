@@ -49,6 +49,12 @@
             <Setter Property="Header4FontSize" Value="18" />
             <Setter Property="Header4FontWeight" Value="SemiBold" />
             <Setter Property="Header4Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header5FontSize" Value="16" />
+            <Setter Property="Header5FontWeight" Value="SemiBold" />
+            <Setter Property="Header5Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Header6FontSize" Value="15" />
+            <Setter Property="Header6FontWeight" Value="SemiBold" />
+            <Setter Property="Header6Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             <!--  A click edits the block, so text is selected in the block editor instead  -->
             <Setter Property="IsTextSelectionEnabled" Value="False" />
         </Style>

@@ -6,6 +6,7 @@
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:SkyNotepad.Views.Settings"
+    xmlns:markdown="using:CommunityToolkit.WinUI.UI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
     mc:Ignorable="d">
@@ -66,6 +67,165 @@
                     <ComboBoxItem Content="Left" Tag="Left" />
                 </ComboBox>
             </controls:SettingsCard>
+
+            <!--  Font of the formatted Markdown  -->
+            <controls:SettingsCard
+                x:Name="SettingsCardMarkdownFont"
+                Description="Font of the formatted Markdown in the Split and Preview modes"
+                Header="Font">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D2;" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox
+                    x:Name="ComboBoxMarkdownFont"
+                    MinWidth="200"
+                    MaxWidth="280"
+                    AutomationProperties.Name="Markdown font"
+                    SelectionChanged="ComboBoxMarkdownFont_SelectionChanged" />
+            </controls:SettingsCard>
+
+            <!--  Text size of the formatted Markdown  -->
+            <controls:SettingsCard
+                x:Name="SettingsCardMarkdownFontSize"
+                Description="Size of paragraphs, lists, quotes and tables"
+                Header="Text size">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8E9;" />
+                </controls:SettingsCard.HeaderIcon>
+                <NumberBox
+                    x:Name="NumberBoxMarkdownFontSize"
+                    MinWidth="120"
+                    AutomationProperties.Name="Markdown text size"
+                    LargeChange="4"
+                    SmallChange="1"
+                    SpinButtonPlacementMode="Compact"
+                    ValueChanged="NumberBoxMarkdownFontSize_ValueChanged" />
+            </controls:SettingsCard>
+
+            <!--  Sizes of the six heading levels  -->
+            <controls:SettingsExpander
+                x:Name="SettingsExpanderMarkdownHeadings"
+                Description="Size of each heading level, from # to ######"
+                Header="Heading sizes">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D3;" />
+                </controls:SettingsExpander.HeaderIcon>
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard Header="Heading 1" Description="# Heading 1">
+                        <NumberBox
+                            x:Name="NumberBoxHeading1"
+                            MinWidth="120"
+                            AutomationProperties.Name="Heading 1 size"
+                            LargeChange="4"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Compact"
+                            Tag="1"
+                            ValueChanged="NumberBoxHeading_ValueChanged" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard Header="Heading 2" Description="## Heading 2">
+                        <NumberBox
+                            x:Name="NumberBoxHeading2"
+                            MinWidth="120"
+                            AutomationProperties.Name="Heading 2 size"
+                            LargeChange="4"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Compact"
+                            Tag="2"
+                            ValueChanged="NumberBoxHeading_ValueChanged" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard Header="Heading 3" Description="### Heading 3">
+                        <NumberBox
+                            x:Name="NumberBoxHeading3"
+                            MinWidth="120"
+                            AutomationProperties.Name="Heading 3 size"
+                            LargeChange="4"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Compact"
+                            Tag="3"
+                            ValueChanged="NumberBoxHeading_ValueChanged" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard Header="Heading 4" Description="#### Heading 4">
+                        <NumberBox
+                            x:Name="NumberBoxHeading4"
+                            MinWidth="120"
+                            AutomationProperties.Name="Heading 4 size"
+                            LargeChange="4"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Compact"
+                            Tag="4"
+                            ValueChanged="NumberBoxHeading_ValueChanged" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard Header="Heading 5" Description="##### Heading 5">
+                        <NumberBox
+                            x:Name="NumberBoxHeading5"
+                            MinWidth="120"
+                            AutomationProperties.Name="Heading 5 size"
+                            LargeChange="4"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Compact"
+                            Tag="5"
+                            ValueChanged="NumberBoxHeading_ValueChanged" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard Header="Heading 6" Description="###### Heading 6">
+                        <NumberBox
+                            x:Name="NumberBoxHeading6"
+                            MinWidth="120"
+                            AutomationProperties.Name="Heading 6 size"
+                            LargeChange="4"
+                            SmallChange="1"
+                            SpinButtonPlacementMode="Compact"
+                            Tag="6"
+                            ValueChanged="NumberBoxHeading_ValueChanged" />
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+
+            <!--  Puts the font and the sizes back to their defaults  -->
+            <controls:SettingsCard
+                x:Name="SettingsCardMarkdownFontReset"
+                Description="Default font, text size 15 and heading sizes 32, 26, 21, 18, 16, 15"
+                Header="Reset font and sizes">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE72C;" />
+                </controls:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="ButtonMarkdownFontReset"
+                    MinWidth="120"
+                    Click="ButtonMarkdownFontReset_Click"
+                    Content="Reset" />
+            </controls:SettingsCard>
+
+            <!--  Sample of the formatted Markdown with the picked font and sizes  -->
+            <TextBlock
+                Margin="1,12,0,4"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="Preview" />
+            <Border
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource OverlayCornerRadius}">
+                <markdown:MarkdownTextBlock
+                    x:Name="MarkdownFontPreview"
+                    AutomationProperties.Name="Markdown preview"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Header1FontWeight="SemiBold"
+                    Header1Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Header2FontWeight="SemiBold"
+                    Header2Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Header3FontWeight="SemiBold"
+                    Header3Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Header4FontWeight="SemiBold"
+                    Header4Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Header5FontWeight="SemiBold"
+                    Header5Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Header6FontWeight="SemiBold"
+                    Header6Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Padding="0" />
+            </Border>
         </StackPanel>
         </Grid>
     </ScrollViewer>
