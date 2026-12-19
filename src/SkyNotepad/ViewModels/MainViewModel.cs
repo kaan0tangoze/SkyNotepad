@@ -9,6 +9,7 @@ namespace SkyNotepad.ViewModels
         private DocumentModel Document;
 
         // View Model(s)
+        public TabsViewModel Tabs { get; set; }
         public FileViewModel File { get; set; }
         public FormatViewModel Format { get; set; }
         public ScreenViewModel Screen { get; set; }
@@ -24,7 +25,8 @@ namespace SkyNotepad.ViewModels
         public MainViewModel()
         {
             Document = new DocumentModel();
-            File = new FileViewModel(Document);
+            Tabs = new TabsViewModel(Document);
+            File = new FileViewModel(Document, Tabs);
             Format = new FormatViewModel(Document);
             Screen = new ScreenViewModel();
             Help = new HelpViewModel();

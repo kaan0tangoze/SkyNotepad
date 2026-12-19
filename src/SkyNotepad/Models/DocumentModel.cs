@@ -155,5 +155,64 @@ namespace SkyNotepad.Models
         public bool IsSaved = false;
 
         public string FileToken { get; set; }
+
+        /// <summary>
+        /// True for a new tab nobody has typed in yet. Opening a file reuses such a tab.
+        /// </summary>
+        public bool IsBlank => !IsSaved && !IsDirty && string.IsNullOrEmpty(Text);
+
+        /// <summary>
+        /// Copies the file of the active tab, so another tab can be shown in this document
+        /// </summary>
+        public DocumentState CaptureState()
+        {
+            return new DocumentState
+            {
+                Text = Text,
+                SavedText = _savedText,
+                FileName = FileName,
+                FilePath = FilePath,
+                FileType = FileType,
+                LineEnding = LineEnding,
+                DateCreated = DateCreated,
+                IsSaved = IsSaved,
+                FileToken = FileToken
+            };
+        }
+
+        /// <summary>
+        /// Shows the file of another tab in this document
+        /// </summary>
+        public void RestoreState(DocumentState state)
+        {
+            // Set before Text, so the new text is compared with its own saved text
+            _savedText = state.SavedText ?? string.Empty;
+            FileName = state.FileName;
+            FilePath = state.FilePath;
+            FileType = state.FileType;
+            LineEnding = string.IsNullOrEmpty(state.LineEnding) ? "\r\n" : state.LineEnding;
+            DateCreated = state.DateCreated;
+            IsSaved = state.IsSaved;
+            FileToken = state.FileToken;
+            Text = state.Text;
+            UpdateIsDirty();
+            UpdateAppTitle();
+        }
+    }
+
+    /// <summary>
+    /// File of a tab that is not shown at the moment
+    /// </summary>
+    public class DocumentState
+    {
+        public string Text { get; set; }
+        public string SavedText { get; set; }
+        public string FileName { get; set; }
+        public string FilePath { get; set; }
+        public string FileType { get; set; }
+        public string LineEnding { get; set; } = "\r\n";
+        public string DateCreated { get; set; }
+        public bool IsSaved { get; set; }
+        public string FileToken { get; set; }
     }
 }

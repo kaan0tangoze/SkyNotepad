@@ -18,16 +18,22 @@
                     <SolidColorBrush x:Key="SkyEditorBackgroundBrush" Color="White" />
                     <SolidColorBrush x:Key="SkyCardBackgroundBrush" Color="White" />
                     <SolidColorBrush x:Key="SkyTitleForegroundBrush" Color="#0f5094" />
+                    <!--  Selected tab has the editor color, so it joins the editor  -->
+                    <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="White" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="SkyEditorBackgroundBrush" Color="#1C1C1C" />
                     <SolidColorBrush x:Key="SkyCardBackgroundBrush" Color="#2B2B2B" />
                     <SolidColorBrush x:Key="SkyTitleForegroundBrush" Color="#99EBFF" />
+                    <!--  Selected tab has the editor color, so it joins the editor  -->
+                    <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="#1C1C1C" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="SkyEditorBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="SkyCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="SkyTitleForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <!--  Selected tab has the editor color, so it joins the editor  -->
+                    <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="{ThemeResource SystemColorWindowColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

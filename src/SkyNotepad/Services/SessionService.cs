@@ -85,22 +85,51 @@ namespace SkyNotepad.Services
         }
 
         /// <summary>
+        /// Session entry for a tab that is not shown at the moment
+        /// </summary>
+        /// <param name="state">File of the tab</param>
+        /// <param name="isDirty">True when the tab has unsaved changes</param>
+        public static SessionDocument FromState(DocumentState state, bool isDirty)
+        {
+            return new SessionDocument()
+            {
+                FileToken = state.IsSaved ? state.FileToken : null,
+                FilePath = state.FilePath,
+                FileName = state.FileName,
+                FileType = state.FileType,
+                IsDirty = isDirty,
+                Text = isDirty ? state.Text : null
+            };
+        }
+
+        /// <summary>
         /// Writes the session file. Does nothing when the setting is off.
         /// </summary>
         /// <param name="documents">Open documents</param>
         /// <param name="activeIndex">Index of the shown document</param>
         public static void Save(IEnumerable<DocumentModel> documents, int activeIndex = 0)
         {
+            List<SessionDocument> entries = new List<SessionDocument>();
+            foreach (DocumentModel document in documents)
+            {
+                entries.Add(FromDocument(document));
+            }
+            Save(entries, activeIndex);
+        }
+
+        /// <summary>
+        /// Writes the session file with one entry per tab. Does nothing when the setting is off.
+        /// </summary>
+        /// <param name="documents">One entry per tab, in tab order</param>
+        /// <param name="activeIndex">Index of the selected tab</param>
+        public static void Save(List<SessionDocument> documents, int activeIndex = 0)
+        {
             if (!IsEnabled)
             {
                 return;
             }
 
-            SessionState state = new SessionState() { ActiveIndex = activeIndex };
-            foreach (DocumentModel document in documents)
-            {
-                state.Documents.Add(FromDocument(document));
-            }
+            SessionState state = new SessionState() { ActiveIndex = activeIndex, Documents = documents };
 
             try
             {

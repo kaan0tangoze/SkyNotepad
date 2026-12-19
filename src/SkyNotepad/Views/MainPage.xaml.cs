@@ -82,6 +82,12 @@ namespace SkyNotepad.Views
 
             document = ((MainViewModel)DataContext).File.Document;
             document.PropertyChanged += Document_PropertyChanged;
+
+            TabsViewModel tabs = ((MainViewModel)DataContext).Tabs;
+            tabs.TabDeactivating += Tabs_TabDeactivating;
+            tabs.TabActivated += Tabs_TabActivated;
+            // Opened and closed tabs are part of the session
+            tabs.Tabs.CollectionChanged += (sender, args) => ScheduleSessionSave();
             ActualThemeChanged += (sender, args) => UpdateMarkdownTheme();
 
             // The TextBox handles drag events itself, so they would not reach the grid otherwise
@@ -283,7 +289,7 @@ namespace SkyNotepad.Views
                 return;
             }
 
-            if (!file.Document.IsDirty)
+            if (!file.HasUnsavedTabs)
             {
                 return;
             }
@@ -297,10 +303,119 @@ namespace SkyNotepad.Views
                 return;
             }
 
-            if (await file.ConfirmDiscardChangesAsync())
+            // Asks for each tab with unsaved changes, one by one
+            if (await file.ConfirmCloseAllTabsAsync())
             {
                 Application.Current.Exit();
             }
+        }
+
+        /// <summary>
+        /// Saves the cursor of the tab that is left
+        /// </summary>
+        /// <param name="sender">Tabs View Model</param>
+        /// <param name="tab">Tab that is left</param>
+        private void Tabs_TabDeactivating(object sender, DocumentTab tab)
+        {
+            // Writes an open block edit into the file before the file is put away
+            EndBlockEdit();
+
+            tab.SelectionStart = TextBox.SelectionStart;
+            tab.SelectionLength = TextBox.SelectionLength;
+        }
+
+        /// <summary>
+        /// Shows the file of the selected tab with its own cursor. The Markdown mode is the same for every tab.
+        /// </summary>
+        /// <param name="sender">Tabs View Model</param>
+        /// <param name="tab">Selected tab</param>
+        private void Tabs_TabActivated(object sender, DocumentTab tab)
+        {
+            UpdateMarkdownMode();
+            if (MarkdownViewer.Visibility == Visibility.Visible)
+            {
+                MarkdownViewer.ChangeView(null, 0, null, true);
+            }
+            ScheduleSessionSave();
+
+            // Runs after the TextBox got the new text from the binding and after the click on the tab
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!ReferenceEquals(((MainViewModel)DataContext).Tabs.SelectedTab, tab))
+                {
+                    return;
+                }
+
+                // Undo must not bring back the text of another tab
+                TextBox.ClearUndoRedoHistory();
+
+                int start = Math.Clamp(tab.SelectionStart, 0, TextBox.Text.Length);
+                int length = Math.Clamp(tab.SelectionLength, 0, TextBox.Text.Length - start);
+                TextBox.Select(start, length);
+                if (TextBox.Visibility == Visibility.Visible)
+                {
+                    TextBox.Focus(FocusState.Programmatic);
+                }
+            });
+        }
+
+        /// <summary>
+        /// The "+" button of the tab strip opens a new empty tab
+        /// </summary>
+        /// <param name="sender">Tab View</param>
+        /// <param name="args">Add Tab Button Click</param>
+        private void DocumentTabView_AddTabButtonClick(TabView sender, object args)
+        {
+            ((MainViewModel)DataContext).File.NewCommand.Execute(null);
+        }
+
+        /// <summary>
+        /// The "x" button of a tab closes it, after asking to save its unsaved changes
+        /// </summary>
+        /// <param name="sender">Tab View</param>
+        /// <param name="args">Tab Close Requested</param>
+        private async void DocumentTabView_TabCloseRequested(TabView sender, TabViewTabCloseRequestedEventArgs args)
+        {
+            if (args.Item is DocumentTab tab)
+            {
+                await ((MainViewModel)DataContext).File.CloseTabAsync(tab);
+            }
+        }
+
+        /// <summary>
+        /// Tab shortcuts. Handled before the focused control gets the key: the multi-line TextBox
+        /// would type a Tab for Ctrl+Tab. Ctrl+W and Ctrl+F4 close the tab, Ctrl+Tab shows the next tab,
+        /// Ctrl+Shift+Tab the previous one. Ctrl+N (new tab) is in AddFileShortcuts.
+        /// </summary>
+        /// <param name="sender">Root Grid</param>
+        /// <param name="e">Preview Key Down</param>
+        private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (!IsKeyDown(Windows.System.VirtualKey.Control) || IsKeyDown(Windows.System.VirtualKey.Menu))
+            {
+                return;
+            }
+            bool isShiftDown = IsKeyDown(Windows.System.VirtualKey.Shift);
+            MainViewModel viewModel = (MainViewModel)DataContext;
+
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Tab:
+                    e.Handled = true;
+                    viewModel.Tabs.SelectNextTab(isShiftDown ? -1 : 1);
+                    break;
+                case Windows.System.VirtualKey.W when !isShiftDown:
+                case Windows.System.VirtualKey.F4 when !isShiftDown:
+                    e.Handled = true;
+                    viewModel.File.CloseTabCommand.Execute(null);
+                    break;
+            }
+        }
+
+        private static bool IsKeyDown(Windows.System.VirtualKey key)
+        {
+            return Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         }
 
         /// <summary>
@@ -319,7 +434,7 @@ namespace SkyNotepad.Views
         }
 
         /// <summary>
-        /// Opens the first file dropped onto the window
+        /// Opens the files dropped onto the window, each in its own tab
         /// </summary>
         /// <param name="sender">Root Grid</param>
         /// <param name="e">Drop</param>
@@ -333,25 +448,25 @@ namespace SkyNotepad.Views
 
             // Keeps the drag data available while it is read asynchronously
             var deferral = e.GetDeferral();
-            StorageFile storageFile;
+            System.Collections.Generic.List<StorageFile> storageFiles;
             try
             {
                 var items = await e.DataView.GetStorageItemsAsync();
-                // Folders are skipped; only one document can be open at a time
-                storageFile = items.OfType<StorageFile>().FirstOrDefault();
+                // Folders are skipped
+                storageFiles = items.OfType<StorageFile>().ToList();
             }
             catch
             {
-                storageFile = null;
+                storageFiles = new System.Collections.Generic.List<StorageFile>();
             }
             finally
             {
                 deferral.Complete();
             }
 
-            if (storageFile != null)
+            if (storageFiles.Count > 0)
             {
-                await ((MainViewModel)DataContext).File.OpenDroppedFileAsync(storageFile);
+                await ((MainViewModel)DataContext).File.OpenDroppedFilesAsync(storageFiles);
             }
         }
 
