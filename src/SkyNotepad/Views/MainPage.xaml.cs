@@ -51,6 +51,26 @@ namespace SkyNotepad.Views
         // Blocks shown in the View mode
         private MarkdownBlocks viewBlocks = new MarkdownBlocks();
 
+        // Blocks are added in small groups, with a layout pass after each group. Hundreds of new blocks in
+        // one layout pass end in a layout cycle error, which closes the app.
+        private const int BlocksPerGroup = 30;
+
+        // Markdown shown by each block, the same count as viewBlocks.Blocks when it was rendered
+        private List<string> renderTexts = new List<string>();
+
+        // Blocks that still have to be added to the panel: the first one and their count
+        private int pendingBlockIndex;
+        private int pendingBlockCount;
+
+        // True while the next group is waiting for its turn
+        private bool isAddingBlocks;
+
+        // Scroll position to go back to once enough blocks are added again
+        private double? pendingScrollOffset;
+
+        // Searches the formatted text in the View mode (Ctrl+F)
+        private readonly MarkdownPreviewFinder previewFinder;
+
         // Block being edited in the View mode (-1 when none, viewBlocks.Blocks.Count for a new block)
         private int editingBlockIndex = -1;
 
@@ -107,6 +127,8 @@ namespace SkyNotepad.Views
             WindowHelper.AppWindow.Closing += AppWindow_Closing;
 
             FindReplaceBar.Target = TextBox;
+            previewFinder = new MarkdownPreviewFinder(MarkdownViewer, MarkdownBlocksPanel);
+            AddLinkClick(TextBox);
             TextBox.PreviewKeyDown += TextBox_PreviewKeyDown;
 
             // A focused text box (the editor, the find box, ...) handles these keys on its own
@@ -428,6 +450,11 @@ namespace SkyNotepad.Views
 
             switch (e.Key)
             {
+                // The Preview mode has no editor that could have the focus, so it does not depend on the menu
+                case Windows.System.VirtualKey.F when !isShiftDown && CurrentMarkdownMode == MarkdownViewMode.Preview:
+                    e.Handled = true;
+                    MenuItemFind_Click(sender, e);
+                    break;
                 // Undo and redo of finished block edits. Typing in the source is undone by the TextBox itself.
                 case Windows.System.VirtualKey.Z:
                 case Windows.System.VirtualKey.Y:
@@ -659,6 +686,9 @@ namespace SkyNotepad.Views
             MarkdownModeSelector.SelectedIndex = (int)markdownMode;
             isSelectingMarkdownMode = false;
 
+            // Closes the find bar when the searched side changes
+            FindReplaceBar.Preview = isPreviewOnly ? previewFinder : null;
+
             previewRenderTimer?.Stop();
             if (showPreview)
             {
@@ -685,8 +715,7 @@ namespace SkyNotepad.Views
             {
                 AppBarButtonUndo, AppBarButtonRedo, AppBarButtonCut, AppBarButtonCopy, AppBarButtonPaste,
                 MenuItemUndo, MenuItemRedo, MenuItemCut, MenuItemCopy, MenuItemPaste,
-                MenuSubItemSearch, MenuItemSelectAll, MenuItemTimeDate,
-                MenuItemFind, MenuItemFindNext, MenuItemFindPrevious, MenuItemReplace
+                MenuSubItemSearch, MenuItemSelectAll, MenuItemTimeDate, MenuItemReplace
             };
             foreach (Control control in editorControls)
             {
@@ -839,12 +868,86 @@ namespace SkyNotepad.Views
         {
             isLinkClicked = true;
 
-            // The file may come from anywhere, so other schemes (file:, ms-settings: ...) are ignored
-            if (Uri.TryCreate(e.Link, UriKind.Absolute, out Uri uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeMailto))
+            if (LinkFinder.TryCreateLink(e.Link, out Uri link))
             {
-                await Windows.System.Launcher.LaunchUriAsync(uri);
+                await Windows.System.Launcher.LaunchUriAsync(link);
             }
+        }
+
+        /// <summary>
+        /// Opens the link under the pointer with Ctrl+click in a text box
+        /// </summary>
+        /// <param name="textBox">Editor or block editor</param>
+        private void AddLinkClick(TextBox textBox)
+        {
+            Uri pressedLink = null;
+
+            // handledEventsToo: the TextBox handles the pointer to move the caret
+            textBox.AddHandler(PointerPressedEvent, new PointerEventHandler((sender, args) =>
+            {
+                Microsoft.UI.Input.PointerPoint point = args.GetCurrentPoint(textBox);
+                pressedLink = args.KeyModifiers == Windows.System.VirtualKeyModifiers.Control && point.Properties.IsLeftButtonPressed
+                    ? GetLinkAt(textBox, point.Position)
+                    : null;
+            }), true);
+            textBox.AddHandler(PointerReleasedEvent, new PointerEventHandler(async (sender, args) =>
+            {
+                Uri link = pressedLink;
+                pressedLink = null;
+                // Released on the same link, so dragging away cancels the click
+                if (link != null && link.Equals(GetLinkAt(textBox, args.GetCurrentPoint(textBox).Position)))
+                {
+                    await Windows.System.Launcher.LaunchUriAsync(link);
+                }
+            }), true);
+        }
+
+        /// <summary>
+        /// Finds the link shown at a point of a text box
+        /// </summary>
+        /// <param name="textBox">Text box</param>
+        /// <param name="point">Point, relative to the text box</param>
+        /// <returns>The link, or null when there is none</returns>
+        private static Uri GetLinkAt(TextBox textBox, Windows.Foundation.Point point)
+        {
+            // The rectangles of the characters count from the start of the text, without the padding of the
+            // text box and wherever it is scrolled to. The element that scrolls uses the same coordinates.
+            ScrollContentPresenter presenter = FindDescendant<ScrollContentPresenter>(textBox);
+            if (presenter == null || VisualTreeHelper.GetChildrenCount(presenter) == 0)
+            {
+                return null;
+            }
+            UIElement content = (UIElement)VisualTreeHelper.GetChild(presenter, 0);
+            point = textBox.TransformToVisual(content).TransformPoint(point);
+
+            string text = textBox.Text;
+            int low = 0;
+            int high = text.Length - 1;
+
+            // Last character that starts at or before the point, in reading order
+            while (low < high)
+            {
+                int middle = (low + high + 1) / 2;
+                Windows.Foundation.Rect rect = textBox.GetRectFromCharacterIndex(middle, false);
+                if (rect.Top > point.Y || (rect.Bottom > point.Y && rect.Left > point.X))
+                {
+                    high = middle - 1;
+                }
+                else
+                {
+                    low = middle;
+                }
+            }
+            if (low >= text.Length)
+            {
+                return null;
+            }
+
+            // The empty space after a line or below the text is not part of a link
+            Windows.Foundation.Rect start = textBox.GetRectFromCharacterIndex(low, false);
+            Windows.Foundation.Rect end = textBox.GetRectFromCharacterIndex(low, true);
+            bool isOnCharacter = point.X >= start.Left && point.X <= end.Right && point.Y >= start.Top && point.Y <= start.Bottom;
+            return isOnCharacter ? LinkFinder.FindAt(text, low) : null;
         }
 
         /// <summary>
@@ -894,23 +997,125 @@ namespace SkyNotepad.Views
             // A block being edited is rendered again when the edit ends.
             if (MarkdownViewer.Visibility == Visibility.Visible && blockEditor == null)
             {
+                double offset = MarkdownViewer.VerticalOffset;
+                ClearMarkdownView();
                 RenderMarkdownView();
+                pendingScrollOffset = offset;
             }
         }
 
         /// <summary>
         /// Shows the document as formatted blocks. Each block can be clicked to edit its source.
+        /// Blocks that did not change keep their view, only the changed ones in the middle are created.
         /// </summary>
         private void RenderMarkdownView()
         {
-            ClearMarkdownView();
+            // An open editor has no Tag, so it is replaced below
+            CloseBlockEditor();
+            previewFinder.Invalidate();
+            pendingScrollOffset = null;
 
             viewBlocks = MarkdownBlocks.Parse(document.Text);
-            for (int index = 0; index < viewBlocks.Blocks.Count; index++)
+            renderTexts = viewBlocks.Blocks.Select(viewBlocks.GetRenderText).ToList();
+
+            UIElementCollection children = MarkdownBlocksPanel.Children;
+            int same = Math.Min(children.Count, renderTexts.Count);
+            int first = 0;
+            while (first < same && IsViewOf(children[first], renderTexts[first]))
             {
-                MarkdownBlocksPanel.Children.Add(CreateBlockView(index));
+                first++;
             }
+            int last = 0;
+            while (last < same - first && IsViewOf(children[children.Count - 1 - last], renderTexts[renderTexts.Count - 1 - last]))
+            {
+                last++;
+            }
+            for (int index = children.Count - last - 1; index >= first; index--)
+            {
+                children.RemoveAt(index);
+            }
+
+            pendingBlockIndex = first;
+            pendingBlockCount = renderTexts.Count - first - last;
             MarkdownAddBlockArea.Visibility = Visibility.Visible;
+            AddPendingBlocks();
+        }
+
+        private static bool IsViewOf(UIElement view, string renderText)
+        {
+            return ((FrameworkElement)view).Tag is string text && text == renderText;
+        }
+
+        /// <summary>
+        /// Adds the next group of blocks, and the other groups after it once the window had time for input
+        /// </summary>
+        /// <param name="isFirstGroup">True for the group added by the render itself</param>
+        private void AddPendingBlocks(bool isFirstGroup = true)
+        {
+            for (int added = 0; added < BlocksPerGroup && pendingBlockCount > 0; added++)
+            {
+                MarkdownBlocksPanel.Children.Insert(pendingBlockIndex, CreateBlockView(renderTexts[pendingBlockIndex]));
+                pendingBlockIndex++;
+                pendingBlockCount--;
+            }
+
+            if (isAddingBlocks)
+            {
+                return;
+            }
+            isAddingBlocks = true;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                isAddingBlocks = false;
+                if (MarkdownViewer.Visibility != Visibility.Visible)
+                {
+                    return;
+                }
+
+                // Lays out this group alone, before the next one is added
+                MarkdownViewer.UpdateLayout();
+                if (pendingScrollOffset.HasValue
+                    && (pendingBlockCount == 0 || MarkdownViewer.ScrollableHeight >= pendingScrollOffset.Value))
+                {
+                    MarkdownViewer.ChangeView(null, pendingScrollOffset, null, true);
+                    pendingScrollOffset = null;
+                }
+                else if ((!isFirstGroup || pendingBlockCount > 0) && !ReferenceEquals(activeScroller, MarkdownViewer))
+                {
+                    // The preview got longer, so the same place of the source is further down
+                    SyncScroll(editorScrollViewer, MarkdownViewer);
+                }
+
+                if (pendingBlockCount > 0)
+                {
+                    AddPendingBlocks(false);
+                }
+                else
+                {
+                    previewFinder.Refresh();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Index of the block a view of the panel shows. Blocks that are not added yet are counted.
+        /// </summary>
+        private int GetBlockIndex(UIElement view)
+        {
+            int index = MarkdownBlocksPanel.Children.IndexOf(view);
+            return index < pendingBlockIndex ? index : index + pendingBlockCount;
+        }
+
+        /// <summary>
+        /// Position of a block in the panel, -1 while it has no view yet
+        /// </summary>
+        private int GetViewIndex(int blockIndex)
+        {
+            if (blockIndex >= pendingBlockIndex && blockIndex < pendingBlockIndex + pendingBlockCount)
+            {
+                return -1;
+            }
+            return blockIndex < pendingBlockIndex ? blockIndex : blockIndex - pendingBlockCount;
         }
 
         /// <summary>
@@ -918,27 +1123,38 @@ namespace SkyNotepad.Views
         /// </summary>
         private void ClearMarkdownView()
         {
+            CloseBlockEditor();
+            previewFinder.Invalidate();
+            pendingBlockIndex = 0;
+            pendingBlockCount = 0;
+            MarkdownBlocksPanel.Children.Clear();
+        }
+
+        /// <summary>
+        /// Forgets the open block editor. Its text box stays in the panel until the next render.
+        /// </summary>
+        private void CloseBlockEditor()
+        {
             if (blockEditor != null)
             {
                 blockEditor.LostFocus -= BlockEditor_LostFocus;
                 blockEditor = null;
             }
             editingBlockIndex = -1;
-            MarkdownBlocksPanel.Children.Clear();
         }
 
         /// <summary>
         /// Creates the formatted view of one block
         /// </summary>
-        /// <param name="index">Index of the block</param>
+        /// <param name="renderText">Markdown of the block</param>
         /// <returns>Focusable container with the formatted block</returns>
-        private ContentControl CreateBlockView(int index)
+        private ContentControl CreateBlockView(string renderText)
         {
             MarkdownTextBlock markdown = new MarkdownTextBlock
             {
                 Style = (Style)Resources["MarkdownViewerBlockStyle"],
                 RequestedTheme = ActualTheme,
-                Text = viewBlocks.GetRenderText(viewBlocks.Blocks[index])
+                Text = renderText
             };
             MarkdownSettings.ApplyFonts(markdown);
             markdown.LinkClicked += MarkdownViewer_LinkClicked;
@@ -954,6 +1170,7 @@ namespace SkyNotepad.Views
             ContentControl container = new ContentControl
             {
                 Content = border,
+                Tag = renderText,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 IsTabStop = true,
                 UseSystemFocusVisuals = true,
@@ -973,14 +1190,14 @@ namespace SkyNotepad.Views
             container.AddHandler(TappedEvent, new TappedEventHandler((sender, args) =>
             {
                 args.Handled = true;
-                RequestBlockEdit(index);
+                RequestBlockEdit(GetBlockIndex(container));
             }), true);
             container.KeyDown += (sender, args) =>
             {
                 if (args.Key == Windows.System.VirtualKey.Enter || args.Key == Windows.System.VirtualKey.F2)
                 {
                     args.Handled = true;
-                    BeginBlockEdit(index);
+                    BeginBlockEdit(GetBlockIndex(container));
                 }
             };
             return container;
@@ -1059,14 +1276,18 @@ namespace SkyNotepad.Views
         /// <param name="index">Index of the block</param>
         private void FocusBlock(int index)
         {
-            int count = MarkdownBlocksPanel.Children.Count;
+            int count = viewBlocks.Blocks.Count;
             if (count == 0)
             {
                 MarkdownAddBlockArea.Focus(FocusState.Keyboard);
             }
-            else if (MarkdownBlocksPanel.Children[Math.Clamp(index, 0, count - 1)] is Control control)
+            else
             {
-                control.Focus(FocusState.Keyboard);
+                int viewIndex = GetViewIndex(Math.Clamp(index, 0, count - 1));
+                if (viewIndex >= 0 && MarkdownBlocksPanel.Children[viewIndex] is Control control)
+                {
+                    control.Focus(FocusState.Keyboard);
+                }
             }
         }
 
@@ -1095,6 +1316,11 @@ namespace SkyNotepad.Views
             }
 
             bool isNewBlock = index >= viewBlocks.Blocks.Count;
+            if (!isNewBlock && GetViewIndex(index) < 0)
+            {
+                // Not shown yet
+                return;
+            }
             editingBlockIndex = index;
             textBeforeBlockEdit = document.Text ?? string.Empty;
 
@@ -1113,6 +1339,7 @@ namespace SkyNotepad.Views
             blockEditor.TextChanged += BlockEditor_TextChanged;
             blockEditor.PreviewKeyDown += BlockEditor_PreviewKeyDown;
             blockEditor.LostFocus += BlockEditor_LostFocus;
+            AddLinkClick(blockEditor);
 
             TextBox editor = blockEditor;
             blockEditor.Loaded += (sender, args) =>
@@ -1128,7 +1355,10 @@ namespace SkyNotepad.Views
             }
             else
             {
-                MarkdownBlocksPanel.Children[index] = blockEditor;
+                MarkdownBlocksPanel.Children[GetViewIndex(index)] = blockEditor;
+                // The formatted text of this block is gone
+                previewFinder.Invalidate();
+                previewFinder.Refresh();
             }
         }
 
@@ -1350,6 +1580,11 @@ namespace SkyNotepad.Views
         /// <param name="e">Click</param>
         private void MenuItemFind_Click(object sender, RoutedEventArgs e)
         {
+            if (CurrentMarkdownMode == MarkdownViewMode.Preview)
+            {
+                // The formatted text is searched, so an open block edit is finished first
+                EndBlockEdit();
+            }
             FindReplaceBar.Open(false);
         }
 

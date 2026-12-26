@@ -36,6 +36,10 @@ namespace SkyNotepad.Helpers
         // Reference link definition, such as [docs]: https://example.com
         private static readonly Regex ReferenceRegex = new Regex(@"^ {0,3}\[[^\]]+\]:\s*\S+", RegexOptions.Compiled);
 
+        // A link without text: [ ](address), [ ] (address) or [ ][reference]. An empty task followed by
+        // parentheses, such as "- [ ] (note) text", looks the same.
+        private static readonly Regex EmptyLinkRegex = new Regex(@"\[[ \t\r\n]+\](?=[ \t\r\n]*[(\[])", RegexOptions.Compiled);
+
         /// <summary>
         /// Blank lines before the first block
         /// </summary>
@@ -179,7 +183,14 @@ namespace SkyNotepad.Helpers
                 // They are shown as code instead, one per line.
                 return "`" + string.Join("`  \n`", lines) + "`";
             }
-            return References.Length == 0 ? block.Source : block.Source + "\n\n" + References;
+            // The TextBox changes the line breaks of the file. A block has to give the same text before and
+            // after that, or typing one letter would render the whole document again.
+            string source = string.Join("\n", lines);
+
+            // MarkdownTextBlock never stops rendering a link without text (stack overflow, the app closes).
+            // An invisible zero width space after the "]" keeps it plain text.
+            source = EmptyLinkRegex.Replace(source, "$0\u200B");
+            return References.Length == 0 ? source : source + "\n\n" + References;
         }
 
         /// <summary>
