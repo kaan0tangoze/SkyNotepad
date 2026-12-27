@@ -29,6 +29,9 @@ namespace SkyNotepad.Views.Controls
         private long targetColumnToken;
         private long targetColumnSpanToken;
 
+        // Search in the formatted Markdown, used instead of the target while the editor is hidden
+        private MarkdownPreviewFinder preview;
+
         // "Replaced N", shown until the next search or change by the user
         private string replacedNote;
 
@@ -88,6 +91,41 @@ namespace SkyNotepad.Views.Controls
         }
 
         /// <summary>
+        /// Search of the Markdown Preview mode, null while the editor is searched. Changing it closes the bar.
+        /// </summary>
+        public MarkdownPreviewFinder Preview
+        {
+            get => preview;
+            set
+            {
+                if (ReferenceEquals(preview, value))
+                {
+                    return;
+                }
+                Close(false);
+                if (preview != null)
+                {
+                    preview.Changed -= Preview_Changed;
+                }
+                preview = value;
+                if (preview != null)
+                {
+                    preview.Changed += Preview_Changed;
+                }
+            }
+        }
+
+        private void Preview_Changed(object sender, EventArgs e)
+        {
+            UpdateResultText();
+        }
+
+        /// <summary>
+        /// True when there is something to search: the visible editor or the Markdown preview
+        /// </summary>
+        private bool CanSearch => preview != null || (target != null && target.Visibility == Visibility.Visible);
+
+        /// <summary>
         /// Puts the bar in the same grid column as the editor
         /// </summary>
         private void FollowTargetColumn()
@@ -102,12 +140,28 @@ namespace SkyNotepad.Views.Controls
         /// <param name="showReplace">True to show the replace row too</param>
         public void Open(bool showReplace)
         {
-            if (target == null || target.Visibility != Visibility.Visible)
+            if (!CanSearch)
             {
                 return;
             }
 
             replacedNote = null;
+
+            // The formatted text can only be searched
+            ToggleReplaceButton.Visibility = preview == null ? Visibility.Visible : Visibility.Collapsed;
+            if (preview != null)
+            {
+                SetReplaceVisible(false);
+                bool wasOpen = IsOpen;
+                Visibility = Visibility.Visible;
+                if (!wasOpen)
+                {
+                    preview.Search(Query, MatchCase);
+                }
+                UpdateResultText();
+                FocusFindBox();
+                return;
+            }
 
             // Selected text (one line only) becomes the text to find, like in Notepad
             string selected = target.SelectedText;
@@ -124,7 +178,11 @@ namespace SkyNotepad.Views.Controls
             target.SelectionHighlightColorWhenNotFocused = new SolidColorBrush(accent) { Opacity = 0.4 };
 
             UpdateResultText();
+            FocusFindBox();
+        }
 
+        private void FocusFindBox()
+        {
             // The bar has to be in the visual tree before it can take the focus
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -145,6 +203,16 @@ namespace SkyNotepad.Views.Controls
             }
 
             Visibility = Visibility.Collapsed;
+            if (preview != null)
+            {
+                Control block = preview.CurrentBlock as Control;
+                preview.Clear();
+                if (focusTarget)
+                {
+                    block?.Focus(FocusState.Programmatic);
+                }
+                return;
+            }
             if (target != null)
             {
                 target.SelectionHighlightColorWhenNotFocused = null;
@@ -180,13 +248,19 @@ namespace SkyNotepad.Views.Controls
 
         private void Find(bool forward)
         {
-            if (target == null || target.Visibility != Visibility.Visible)
+            if (!CanSearch)
             {
                 return;
             }
-            if (string.IsNullOrEmpty(FindTextBox.Text))
+            if (string.IsNullOrEmpty(FindTextBox.Text) || (preview != null && !IsOpen))
             {
                 Open(ReplaceTextBox.Visibility == Visibility.Visible);
+                return;
+            }
+            if (preview != null)
+            {
+                preview.Move(forward);
+                UpdateResultText();
                 return;
             }
 
@@ -279,6 +353,13 @@ namespace SkyNotepad.Views.Controls
                 ResultText.Text = replacedNote;
                 return;
             }
+            if (preview != null)
+            {
+                ResultText.Text = preview.Count == 0 ? "No results"
+                    : preview.Current >= 0 ? $"{preview.Current + 1} of {preview.Count}"
+                    : preview.Count == 1 ? "1 result" : $"{preview.Count} results";
+                return;
+            }
 
             string text = target.Text;
             int total = TextSearch.CountMatches(text, Query, MatchCase, target.SelectionStart, out int before);
@@ -301,7 +382,7 @@ namespace SkyNotepad.Views.Controls
         /// </summary>
         private void ReplaceCurrent()
         {
-            if (target == null || string.IsNullOrEmpty(FindTextBox.Text))
+            if (target == null || preview != null || string.IsNullOrEmpty(FindTextBox.Text))
             {
                 return;
             }
@@ -321,7 +402,7 @@ namespace SkyNotepad.Views.Controls
         /// </summary>
         private void ReplaceAll()
         {
-            if (target == null || string.IsNullOrEmpty(FindTextBox.Text))
+            if (target == null || preview != null || string.IsNullOrEmpty(FindTextBox.Text))
             {
                 return;
             }
@@ -391,6 +472,15 @@ namespace SkyNotepad.Views.Controls
         private void SearchFromSelection()
         {
             replacedNote = null;
+            if (preview != null)
+            {
+                if (IsOpen)
+                {
+                    preview.Search(Query, MatchCase);
+                }
+                UpdateResultText();
+                return;
+            }
             if (target != null && !string.IsNullOrEmpty(FindTextBox.Text))
             {
                 int index = TextSearch.FindNext(target.Text, Query, target.SelectionStart, true, MatchCase);

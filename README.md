@@ -67,6 +67,8 @@ SkyNotepad is Simple, Fluent, Free and Open Source **Text Editor** for Windows. 
 - **(CTRL + C)** Copy
 - **(CTRL + V)** Paste
 - **(CTRL + A)** Select All Text
+- **(CTRL + F)** Find (also in the Markdown Preview)
+- **(CTRL + Click)** Open the Link under the Pointer
 - **(F5)** Puts Systems Date/Time
 - **(ALT + Z)** Toggle Word Wrapping
 - **(ALT + X)** Toggle Spell Checking
