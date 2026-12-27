@@ -33,8 +33,8 @@ namespace SkyNotepad.Helpers
         // Start or end of a fenced code block (``` or ~~~)
         private static readonly Regex FenceRegex = new Regex(@"^ {0,3}(```|~~~)", RegexOptions.Compiled);
 
-        // Reference link definition, such as [docs]: https://example.com
-        private static readonly Regex ReferenceRegex = new Regex(@"^ {0,3}\[[^\]]+\]:\s*\S+", RegexOptions.Compiled);
+        // Reference link definition, such as [docs]: https://example.com. A footnote ([^1]: text) is normal text.
+        private static readonly Regex ReferenceRegex = new Regex(@"^ {0,3}\[(?!\^)[^\]]+\]:\s*\S+", RegexOptions.Compiled);
 
         // A link without text: [ ](address), [ ] (address) or [ ][reference]. An empty task followed by
         // parentheses, such as "- [ ] (note) text", looks the same.
